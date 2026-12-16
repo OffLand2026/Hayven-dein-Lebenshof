@@ -1,6 +1,6 @@
 /* Hayven Service Worker: erst Netz (damit Updates sofort ankommen), offline aus dem Speicher. */
-const C = "hayven-v6";
-const FILES = ["./", "index.html", "css/style.css", "js/data.js", "js/app.js", "icon.svg", "manifest.webmanifest", "apple-touch-icon.png", "icon-512.png"];
+const C = "hayven-v7";
+const FILES = ["./", "index.html", "css/style.css", "js/data.js", "js/app.js", "icon.svg", "manifest.webmanifest", "apple-touch-icon.png", "icon-512.png", "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener("fetch", e => {

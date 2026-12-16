@@ -356,5 +356,61 @@
     ["über 1 Billion", "Fische werden geschätzt jedes Jahr gefangen oder gezüchtet. Auch sie empfinden Schmerz."],
     ["über 200 Millionen", "Landtiere werden weltweit geschlachtet, an jedem einzelnen Tag. Dazu kommen Milliarden Fische."]
   ];
-  window.HAYVEN_DATA = { TALE, FACTS, ENV, WHY, START, DYK, SOON, SOON_SRC, WORLD, SAVED, PER_DAY, ART, NAMES, TRAITS, STORY, CH_AT, CH_T, HARD, KNOW, SWAPS, RECIPES, COMFORT };
+
+  /* Einkaufszettel: Läden mit ihrer veganen Eigenmarke (Stand 2026, kann sich ändern) */
+  const STORES = [
+    ["aldi", "Aldi", "My Vay"], ["lidl", "Lidl", "Vemondo"], ["rewe", "Rewe", "Rewe Bio + vegan"], ["edeka", "Edeka", "Edeka My Veggie"],
+    ["penny", "Penny", "Food For Future"], ["kaufland", "Kaufland", "K-take it veggie"], ["netto", "Netto", null], ["dm", "dm", null],
+    ["bio", "Bioladen", null], ["markt", "Wochenmarkt", null], ["andere", "Anderer Laden", null]
+  ];
+  /* Automatisch tauschen: [Muster, vegane Alternative, vegetarische Alternative (null = bleibt)]. Reihenfolge zählt. */
+  const AUTO = [
+    ["gelatine", "Agar-Agar", "Agar-Agar"],
+    ["gummibär|fruchtgummi|weingummi", "Fruchtgummi ohne Gelatine", "Fruchtgummi ohne Gelatine"],
+    ["worcester", "vegane Worcestersauce", "vegane Worcestersauce"],
+    ["rinderbrühe|hühnerbrühe|fleischbrühe|rinderfond|kalbsfond", "Gemüsebrühe", "Gemüsebrühe"],
+    ["fischstäbchen", "vegane Fischstäbchen", "vegane Fischstäbchen"],
+    ["thunfisch", "veganer Thunfisch", "veganer Thunfisch"],
+    ["lachs", "Räuchertofu oder Karotten-Lachs", "Räuchertofu oder Karotten-Lachs"],
+    ["fisch|garnele|shrimp|scampi|krabbe|sardelle|hering|forelle", "Tofu und Nori-Algen", "Tofu und Nori-Algen"],
+    ["hack", "Erbsenhack oder Sojagranulat", "Erbsenhack oder Sojagranulat"],
+    ["speck|bacon", "Räuchertofu", "Räuchertofu"],
+    ["würstchen|bratwurst|wiener|currywurst", "vegane Würstchen", "vegane Würstchen"],
+    ["schinken|salami|wurst|aufschnitt|mortadella|leberwurst|chorizo", "veganer Aufschnitt", "veganer Aufschnitt"],
+    ["schnitzel", "veganes Schnitzel", "veganes Schnitzel"],
+    ["hähnchen|huhn|hühn|chicken|pute|geflügel|nuggets", "Soja-Schnetzel oder vegane Chicken-Stücke", "Soja-Schnetzel oder vegane Chicken-Stücke"],
+    ["steak|rind|schwein|fleisch|gulasch|filet|lamm|kalb|burger-patty|frikadelle", "Seitan, Tofu oder Soja-Medaillons", "Seitan, Tofu oder Soja-Medaillons"],
+    ["eiernudel", "Hartweizennudeln (ohne Ei)", null],
+    ["^(\\d+\\s*)?eier?$|\\beier\\b", "Ei-Ersatz oder Seidentofu", null],
+    ["parmesan|grana padano|pecorino|gorgonzola", "Hefeflocken oder veganer Hartkäse", "Hartkäse mit mikrobiellem Lab"],
+    ["frischkäse", "veganer Frischkäse", null],
+    ["mozzarella", "vegane Mozzarella-Alternative", null],
+    ["käse", "veganer Käse", "Käse mit mikrobiellem Lab"],
+    ["crème fraîche|creme fraiche|schmand|saure sahne", "vegane Crème-fraîche-Alternative", null],
+    ["sahne", "Hafer- oder Soja-Kochcreme", null],
+    ["quark", "Sojaquark", null],
+    ["joghurt", "Soja- oder Haferjoghurt", null],
+    ["milchschoko", "Zartbitterschokolade (oft vegan)", null],
+    ["butter", "Pflanzenmargarine", null],
+    ["milch", "Haferdrink", null],
+    ["honig", "Agavendicksaft oder Ahornsirup", null],
+    ["mayo", "vegane Mayo", null]
+  ];
+  /* Wörter, die schon pflanzlich sind und nie getauscht werden */
+  const PLANT = "vegan|pflanz|hafer|soja|mandel|kokos|reisdrink|reismilch|erbsen|tofu|seitan|cashew|erdnuss|kakaobutter|dinkel|linsen|gemüse|agar|ohne ei|ohne gelatine|lupine|tempeh|jackfruit";
+  /* Regale: [Name, Muster] – das erste passende gewinnt */
+  const AISLES = [
+    ["Tiefkühl", "\\btk\\b|tiefkühl|gefroren"],
+    ["Vorrat", "\\bdosen?\\b|\\bglas\\b|passata|tomatenmark|getrocknet|hefeflocken"],
+    ["Obst & Gemüse", "apfel|äpfel|banane|birne|beere|zitrone|limette|orange|mandarine|traube|mango|avocado|tomate(?!nmark)|gurke|paprika|zwiebel|knoblauch|karotte|möhre|kartoffel|süßkartoffel|salat|spinat|brokkoli|blumenkohl|zucchini|aubergine|pilz|champignon|kürbis|lauch|sellerie|ingwer|kräuter|petersilie|basilikum|koriander|rucola|kohl|rote bete|radieschen|frühlingszwiebel|chili(?!pulver)|obst|gemüse(?!brühe)"],
+    ["Kühlregal", "tofu|tempeh|seitan|joghurt|quark|käse|frischkäse|mozzarella|margarine|butter|aufschnitt|würstchen|schnitzel|hack|kochcreme|sahne|crème|schmand|hafer.*drink|haferdrink|sojadrink|drink|milch|ei-ersatz|chicken|schnetzel|medaillon|lachs|thunfisch|teig|hefe(?!flocken)|räuchertofu"],
+    ["Tiefkühl", "tk |tiefkühl|gefroren|pizza|eis\\b|eiscreme|pommes|fischstäbchen|erbsen tk|beeren tk"],
+    ["Brot & Backwaren", "brot|brötchen|toast|baguette|wrap|tortilla|fladen|knäcke|croissant"],
+    ["Vorrat", "nudel|spaghetti|penne|reis|linsen|bohne|kichererbse|mais|dose|tomatenmark|passata|mehl|zucker|haferflocken|müsli|granola|öl|essig|salz|pfeffer|gewürz|curry|paprikapulver|kreuzkümmel|oregano|zimt|brühe|sojasauce|senf|ketchup|mayo|sirup|agave|nuss|nüsse|mandeln|samen|kerne|erdnussbutter|tahin|hummus|kokosmilch|sojagranulat|hefeflocken|agar|couscous|bulgur|quinoa|polenta|grieß|backpulver|vanille|kakao|marmelade|aufstrich|nori|currypaste|sauce|soße"],
+    ["Getränke", "saft|wasser|limo|tee|kaffee|bier|wein|sekt|cola|schorle"],
+    ["Süßes & Snacks", "schoko|keks|chips|gummi|riegel|kuchen|cracker|popcorn|praline|süß"],
+    ["Drogerie & Haushalt", "zahnpasta|shampoo|duschgel|seife|spülmittel|waschmittel|deo|creme(?! fraîche)|klopapier|toilettenpapier|müllbeutel|schwamm"]
+  ];
+
+  window.HAYVEN_DATA = { TALE, FACTS, ENV, WHY, START, DYK, SOON, SOON_SRC, WORLD, SAVED, PER_DAY, ART, NAMES, TRAITS, STORY, CH_AT, CH_T, HARD, KNOW, SWAPS, RECIPES, COMFORT, STORES, AUTO, PLANT, AISLES };
 })();

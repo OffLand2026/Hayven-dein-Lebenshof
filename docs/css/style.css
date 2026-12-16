@@ -35,7 +35,7 @@ p{margin:0}
 .btn.danger{background:#d1553c;width:auto}
 .btn:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--panel);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 6px) max(8px,env(safe-area-inset-left,0px));z-index:5}
+.nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--panel);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 6px) max(8px,env(safe-area-inset-left,0px));z-index:5}
 .nav button{font:700 13px Nunito,sans-serif;background:none;border:0;color:var(--mute);display:grid;justify-items:center;gap:2px;min-height:52px;cursor:pointer}
 .nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .nav [aria-current=page]{color:var(--grass2)}
@@ -248,3 +248,37 @@ details.bk[open]{display:grid}
 details.bk summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}
 details.bk>*+*{margin-top:8px}
 #bkCode{font-size:13px;word-break:break-all}
+
+/* v0.6: Alltag – Einkaufszettel und Karte */
+.chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-4px;padding:2px 4px}
+.chips.scroll::-webkit-scrollbar{display:none}
+.chips.scroll .chip{flex:none}
+.chip .cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--acc);color:#fff;font-size:12px;margin-left:4px}
+.items{list-style:none;margin:0;padding:0;display:grid}
+.item{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item .it{display:grid;min-width:0}
+.item .it b{font-weight:700;overflow-wrap:anywhere}
+.item small{color:var(--mute);font-size:13px}
+.item small .linkbtn{font-size:13px;min-height:0;padding:0}
+.item.done .it b{text-decoration:line-through;color:var(--mute)}
+.tick{width:28px;height:28px;border-radius:9px;border:2px solid var(--grass2);background:transparent;cursor:pointer;position:relative}
+.tick::before{content:"";position:absolute;inset:-8px}
+.tick[aria-pressed=true]{background:var(--grass2)}
+.tick[aria-pressed=true]::after{content:"";position:absolute;left:8px;top:3px;width:7px;height:13px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.del{width:44px;height:44px;border:0;background:transparent;color:var(--mute);font-size:24px;cursor:pointer;border-radius:12px}
+.rpick{max-height:55vh;overflow:auto;gap:8px}
+.rp{font:inherit;color:var(--ink);text-align:left;background:var(--soft);border:0;border-radius:16px;padding:12px 14px;display:grid;cursor:pointer}
+.rp small{color:var(--mute)}
+.seg.mini button{font-size:13px;min-height:44px;padding:0 8px}
+.mapcard{gap:10px}
+.map{height:min(58vh,440px);border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#e8efe0;z-index:0}
+.leaflet-popup-content{font:15px/1.45 Nunito,system-ui,sans-serif}
+.leaflet-popup-content a{color:#2e7d32;font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:0;color:var(--mute)}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:-1px;flex:none}
+.dot.only{background:#2e7d32}.dot.yes{background:#7cbf55}.dot.veg{background:#f0a43a}
+.place{font:inherit;color:var(--ink);text-align:left;cursor:pointer;grid-template-columns:auto 1fr;align-items:center;gap:12px;padding:12px 16px}
+.place span:last-child{display:grid}
+.place small{color:var(--mute)}
+.nav button{font-size:11.5px}

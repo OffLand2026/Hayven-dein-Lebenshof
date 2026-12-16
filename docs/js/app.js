@@ -24,7 +24,7 @@
 
   /* ---------- Zustand ---------- */
   const fresh = () => ({ v: 2, setup: false, path: "bin", mode: "vegan", farm: "Mein Hof", since: null, pre: 0, preDays: 0, start: null,
-    days: [], prog: 0, animals: [], comfort: null, test: false, offset: 0, tasks: [], notes: {}, done: {}, why: "", dykDay: null, dyk: {}, backup: null });
+    days: [], prog: 0, animals: [], comfort: null, test: false, offset: 0, tasks: [], notes: {}, done: {}, why: "", dykDay: null, dyk: {}, backup: null, shop: null, geo: false });
   let S = load();
   function load() {
     try {
@@ -130,7 +130,7 @@
     $("#nav").hidden = false;
     document.body.classList.remove("dark-intro");
     $$("#nav [data-tab]").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
-    $("#view").innerHTML = tab === "hof" ? viewHof() : tab === "tiere" ? viewTiere() : tab === "wissen" ? viewWissen() : tab === "rechner" ? `<header class="top"><h1>Rechner</h1></header>${calc()}` : viewMehr();
+    $("#view").innerHTML = tab === "hof" ? viewHof() : tab === "tiere" ? viewTiere() : tab === "wissen" ? viewWissen() : tab === "rechner" ? `<header class="top"><h1>Rechner</h1></header>${calc()}` : tab === "alltag" ? viewAlltag() : viewMehr();
     bind();
   }
 
@@ -238,7 +238,7 @@
       const C = [["all", "Alle"], ["fr", "Frühstück"], ["ha", "Mittag & Abend"], ["sn", "Snacks"], ["su", "Süßes"]];
       body = `<div class="chips">${C.map(([k, n]) => `<button type="button" class="chip" id="rc-${k}" data-rc="${k}" aria-pressed="${rCat === k}">${n}</button>`).join("")}</div>
       <p class="muted small">${recipesFor().filter(r => rCat === "all" || r[5] === rCat).length} Rezepte${S.mode === "veggie" ? ", vegane und vegetarische" : ", alle vegan"}</p>
-      <div class="list">${recipesFor().filter(r => rCat === "all" || r[5] === rCat).map(r => `<details class="card recipe"><summary><span><p class="eyebrow">${r[1]} Min. · ${r[2] === "vegan" ? "vegan" : "vegetarisch"}</p><h3>${esc(r[0])}</h3></span></summary><ul>${r[3].map(i => `<li>${esc(i)}</li>`).join("")}</ul><p>${esc(r[4])}</p></details>`).join("")}</div>`;
+      <div class="list">${recipesFor().filter(r => rCat === "all" || r[5] === rCat).map(r => `<details class="card recipe"><summary><span><p class="eyebrow">${r[1]} Min. · ${r[2] === "vegan" ? "vegan" : "vegetarisch"}</p><h3>${esc(r[0])}</h3></span></summary><ul>${r[3].map(i => `<li>${esc(i)}</li>`).join("")}</ul><p>${esc(r[4])}</p><button type="button" class="btn small ghost" data-rshop="${recipesFor().indexOf(r)}">Auf den Einkaufszettel</button></details>`).join("")}</div>`;
     }
     return `<header class="top"><h1>Wissen</h1></header>${seg}${body}`;
   }
@@ -299,6 +299,193 @@
       <label class="toggle"><input type="checkbox" id="testT" ${S.test ? "checked" : ""}> Testmodus an</label></div>
     <div class="card"><h3>Neu anfangen</h3><p class="muted">Löscht deinen Hof mit allen Tieren auf diesem Gerät.</p><button class="btn ghost" type="button" id="reset">Hof zurücksetzen</button><div id="resetAsk" hidden><p><b>Wirklich alles löschen?</b></p><div class="row2"><button class="btn danger" type="button" id="resetYes">Ja, löschen</button><button class="btn ghost" type="button" id="resetNo">Abbrechen</button></div></div></div>
     <p class="muted small">Hayven · Zahlen: Animal Charity Evaluators (2021), weltweiter Durchschnitt, nur Wirbeltiere: etwa 105 Tiere im Jahr bei rein pflanzlicher Ernährung. Für vegetarisch sind Legehennen, Küken und anteilig Milchkühe abgezogen. Schätzungen reichen je nach Methode von etwa 37 bis 200 Tieren im Jahr.</p>`;
+  }
+
+
+  /* ---------- Alltag: Einkaufszettel und Karte ---------- */
+  let aTab = "liste", mapView = null, mapFilter = "all", mapHits = [], mapMsg = "";
+  const shop = () => { if (!S.shop || typeof S.shop !== "object") S.shop = { store: "lidl", auto: true, lists: {} }; if (!S.shop.lists) S.shop.lists = {}; return S.shop; };
+  const storeOf = k => D.STORES.find(s => s[0] === k) || D.STORES[D.STORES.length - 1];
+  const listOf = () => { const sh = shop(); return sh.lists[sh.store] || (sh.lists[sh.store] = []); };
+  const plantRe = new RegExp(D.PLANT, "i");
+  /* Findet eine pflanzliche (oder vegetarische) Alternative; null, wenn das Produkt bleiben darf */
+  function autoSwap(t, mode) {
+    const low = t.toLowerCase();
+    if (plantRe.test(low)) return null;
+    for (const [p, v, g] of D.AUTO) if (new RegExp(p, "i").test(low)) { const alt = mode === "vegan" ? v : g; return alt ? alt : null; }
+    return null;
+  }
+  const aisleOf = t => { const low = " " + t.toLowerCase() + " "; const a = D.AISLES.find(([, p]) => new RegExp(p, "i").test(low)); return a ? a[0] : "Sonstiges"; };
+  /* "1 Zwiebel, 1 Knoblauchzehe" wird zu zwei Einträgen */
+  const splitItems = t => String(t).split(/\s*[,;\n]\s*(?=\S)/).map(x => x.trim()).filter(Boolean);
+  function addItems(raw, from) {
+    const L = listOf(), sh = shop(), out = { added: 0, swapped: 0 };
+    splitItems(raw).forEach(t => {
+      t = t.slice(0, 80);
+      if (L.some(i => !i.done && i.t.toLowerCase() === t.toLowerCase())) return;
+      const alt = sh.auto ? autoSwap(t, S.mode) : null;
+      L.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: alt || t, orig: alt ? t : null, done: false, from: from || null });
+      out.added++; if (alt) out.swapped++;
+    });
+    save(); return out;
+  }
+  function viewAlltag() {
+    const seg = `<div class="seg">${[["liste", "Einkaufszettel"], ["karte", "Restaurants"]].map(([k, n]) => `<button type="button" id="at-${k}" data-at="${k}" aria-selected="${aTab === k}">${n}</button>`).join("")}</div>`;
+    return `<header class="top"><h1>Alltag</h1></header>${seg}${aTab === "liste" ? viewListe() : viewKarte()}`;
+  }
+  function viewListe() {
+    const sh = shop(), st = storeOf(sh.store), L = listOf(), open = L.filter(i => !i.done), done = L.filter(i => i.done);
+    const groups = {}; open.forEach(i => (groups[aisleOf(i.t)] = groups[aisleOf(i.t)] || []).push(i));
+    const order = ["Obst & Gemüse", "Brot & Backwaren", "Kühlregal", "Vorrat", "Süßes & Snacks", "Getränke", "Tiefkühl", "Drogerie & Haushalt", "Sonstiges"].filter(g => groups[g]);
+    const row = i => `<li class="item${i.done ? " done" : ""}"><button type="button" class="tick" data-tick="${i.id}" aria-pressed="${i.done}" aria-label="${esc(i.t)} abhaken"></button>
+      <span class="it"><b>${esc(i.t)}</b>${i.orig ? `<small>statt ${esc(i.orig)} · <button type="button" class="linkbtn" data-keep="${i.id}">Original behalten</button></small>` : ""}${i.from ? `<small>für ${esc(i.from)}</small>` : ""}</span>
+      <button type="button" class="del" data-del="${i.id}" aria-label="${esc(i.t)} löschen">×</button></li>`;
+    return `<div class="card">
+      <p class="eyebrow">Laden</p>
+      <div class="chips scroll">${D.STORES.map(([k, n]) => `<button type="button" class="chip" data-store="${k}" aria-pressed="${sh.store === k}">${n}${sh.lists[k] && sh.lists[k].some(i => !i.done) ? ` <span class="cnt">${sh.lists[k].filter(i => !i.done).length}</span>` : ""}</button>`).join("")}</div>
+      ${st[2] ? `<p class="muted small">Tipp für ${esc(st[1])}: Die vegane Eigenmarke heißt „${esc(st[2])}“.</p>` : ""}
+      <form id="addF" class="inline"><input id="addIn" maxlength="200" autocomplete="off" placeholder="z. B. Milch, Nudeln, Käse" aria-label="Was brauchst du?"><button class="btn small" type="submit">Dazu</button></form>
+      <label class="toggle"><input type="checkbox" id="autoT" ${sh.auto ? "checked" : ""}> Automatisch ${S.mode === "vegan" ? "vegan" : "vegetarisch"} tauschen</label>
+      <p class="muted small">Schreibst du zum Beispiel „${S.mode === "vegan" ? "Milch" : "Hackfleisch"}“, landet gleich „${S.mode === "vegan" ? "Haferdrink" : "Erbsenhack oder Sojagranulat"}“ auf dem Zettel. Mehrere Sachen trennst du mit Komma.</p>
+      <button type="button" class="btn ghost" id="fromRecipe">Zutaten aus einem Rezept holen</button></div>
+    ${open.length ? order.map(g => `<div class="card shopgrp"><p class="eyebrow">${g}</p><ul class="items">${groups[g].map(row).join("")}</ul></div>`).join("") : `<div class="card soft"><p>Dein Zettel für ${esc(st[1])} ist noch leer.</p></div>`}
+    ${done.length ? `<div class="card shopgrp"><p class="eyebrow">Im Korb (${done.length})</p><ul class="items">${done.map(row).join("")}</ul><button type="button" class="btn small ghost" id="clearDone">Erledigte löschen</button></div>` : ""}
+    ${open.length ? `<button type="button" class="btn" id="shareList">Zettel teilen</button>` : ""}`;
+  }
+  function recipeSheet() {
+    sheet(`<h2>Welches Rezept?</h2><p class="muted">Die Zutaten kommen auf deinen Zettel für ${esc(storeOf(shop().store)[1])}.</p>
+      <div class="list rpick">${recipesFor().map((r, i) => `<button type="button" class="rp" data-rp="${i}"><b>${esc(r[0])}</b><small>${r[1]} Min. · ${r[3].length} Zutaten</small></button>`).join("")}</div>
+      <button class="btn ghost" type="button" data-close>Schließen</button>`, () => {
+      $$("#modal [data-rp]").forEach(b => b.onclick = () => { const r = recipesFor()[+b.dataset.rp]; const o = addItems(r[3].join(", "), r[0]); close(); toast(o.added ? `${o.added} Zutaten dazu` : "Steht schon alles drauf"); });
+    });
+  }
+  function listText() {
+    const st = storeOf(shop().store), open = listOf().filter(i => !i.done);
+    return `Einkauf bei ${st[1]} (Hayven)\n` + open.map(i => "☐ " + i.t).join("\n");
+  }
+  async function shareList() {
+    const t = listText();
+    try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(t); toast("Zettel kopiert"); } catch (e) { toast("Teilen geht hier leider nicht"); }
+  }
+
+  /* Karte: Daten von OpenStreetMap (Overpass), Kacheln von openstreetmap.org */
+  const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+  const PLACE = { restaurant: "Restaurant", cafe: "Café", fast_food: "Imbiss", ice_cream: "Eisdiele", bar: "Bar", pub: "Kneipe", biergarten: "Biergarten" };
+  function viewKarte() {
+    const F = [["all", S.mode === "vegan" ? "Mit veganem Angebot" : "Vegan & vegetarisch"], ["only", "Nur 100 % vegan"]];
+    return `<div class="card mapcard">
+      <form id="placeF" class="inline"><input id="placeIn" maxlength="80" autocomplete="off" placeholder="Stadt oder Adresse" aria-label="Ort suchen"><button class="btn small" type="submit">Suchen</button></form>
+      <div class="row2"><button type="button" class="btn ghost" id="locate">In meiner Nähe</button>
+      <div class="seg mini">${F.map(([k, n]) => `<button type="button" data-mf="${k}" aria-selected="${mapFilter === k}">${n}</button>`).join("")}</div></div>
+      <div id="map" class="map" role="region" aria-label="Karte mit Restaurants"></div>
+      <p class="muted small" id="mapMsg" aria-live="polite">${esc(mapMsg || "Suche einen Ort oder tippe auf „In meiner Nähe“.")}</p>
+      <p class="legend small"><span class="dot only"></span>100 % vegan <span class="dot yes"></span>vegane Gerichte${S.mode === "veggie" ? ` <span class="dot veg"></span>vegetarisch` : ""}</p></div>
+    <div id="mapList" class="list"></div>
+    <p class="muted small">Daten von OpenStreetMap-Mitwirkenden. Die Angaben pflegen Freiwillige, manches fehlt oder ist veraltet. Fehlt dein Lieblingsort, kannst du ihn auf openstreetmap.org selbst eintragen.</p>`;
+  }
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve();
+    if (loadLeaflet.p) return loadLeaflet.p;
+    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "vendor/leaflet/leaflet.css"; document.head.appendChild(css);
+    return loadLeaflet.p = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "vendor/leaflet/leaflet.js"; s.onload = ok; s.onerror = () => { loadLeaflet.p = null; no(); }; document.head.appendChild(s); });
+  }
+  const setMsg = t => { mapMsg = t; const el = $("#mapMsg"); if (el) el.textContent = t; };
+  let map = null, layer = null, mapTimer = 0, mapAbort = null, mapAll = [], mapBox = null, mapFor = "";
+  function initMap() {
+    loadLeaflet().then(() => {
+      const el = $("#map"); if (!el) return;
+      if (map) { map.remove(); map = null; }
+      map = L.map(el, { zoomControl: true, attributionControl: true }).setView(mapView ? mapView.c : [51.2, 10.4], mapView ? mapView.z : 6);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+      layer = L.layerGroup().addTo(map);
+      map.on("moveend", () => { const c = map.getCenter(); mapView = { c: [c.lat, c.lng], z: map.getZoom() }; clearTimeout(mapTimer); mapTimer = setTimeout(searchMap, 700); });
+      mapBox = null; if (mapView) searchMap(); else if (S.geo) locate();
+    }).catch(() => setMsg("Die Karte konnte nicht geladen werden. Bist du online?"));
+  }
+  function locate() {
+    if (!navigator.geolocation) { setMsg("Dein Gerät kann den Standort nicht teilen. Suche lieber nach einem Ort."); return; }
+    setMsg("Suche deinen Standort …");
+    navigator.geolocation.getCurrentPosition(p => { S.geo = true; save(); if (map) map.setView([p.coords.latitude, p.coords.longitude], 14); },
+      () => setMsg("Standort nicht freigegeben. Du kannst oben einen Ort eingeben."), { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+  }
+  async function findPlace(q) {
+    setMsg("Suche „" + q + "“ …");
+    try {
+      const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=de&q=" + encodeURIComponent(q));
+      const j = await r.json();
+      if (!j.length) { setMsg("„" + q + "“ nicht gefunden."); return; }
+      if (map) map.setView([+j[0].lat, +j[0].lon], 14);
+    } catch (e) { setMsg("Die Suche geht gerade nicht. Bist du online?"); }
+  }
+  /* Lädt die Orte für einen etwas größeren Bereich; bleibt die Karte darin, wird nur neu sortiert */
+  async function searchMap() {
+    if (!map) return;
+    if (map.getZoom() < 12) { layer.clearLayers(); mapHits = []; listMap(); setMsg("Zoome etwas näher heran, dann zeige ich die Restaurants."); return; }
+    if (mapBox && mapFor === S.mode && mapBox.contains(map.getBounds())) return drawMap(false);
+    const b = map.getBounds().pad(.4), bb = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].map(x => x.toFixed(4)).join(",");
+    const am = '["amenity"~"^(restaurant|cafe|fast_food|ice_cream|bar|pub|biergarten)$"]';
+    const q = `[out:json][timeout:20];(nwr["diet:vegan"~"^(yes|only)$"]${am}(${bb});${S.mode === "veggie" ? `nwr["diet:vegetarian"~"^(yes|only)$"]${am}(${bb});` : ""});out center 400;`;
+    if (mapAbort) mapAbort.abort();
+    const ctl = mapAbort = new AbortController();
+    setMsg("Suche Restaurants …");
+    let data = null;
+    for (const u of OVERPASS) {
+      try { const r = await fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ctl.signal }); if (r.ok) { data = await r.json(); break; } }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    if (ctl !== mapAbort || !map) return;
+    if (!data) { setMsg("Die Restaurant-Daten sind gerade nicht erreichbar. Versuch es gleich noch einmal."); return; }
+    mapAll = (data.elements || []).map(e => {
+      const t = e.tags || {}, lat = e.lat != null ? e.lat : e.center && e.center.lat, lon = e.lon != null ? e.lon : e.center && e.center.lon;
+      const lvl = t["diet:vegan"] === "only" ? "only" : /^(yes|only)$/.test(t["diet:vegan"] || "") ? "yes" : "veg";
+      return { id: e.type + e.id, n: t.name || PLACE[t.amenity] || "Ohne Namen", k: PLACE[t.amenity] || "", lvl, lat, lon,
+        a: [t["addr:street"] && (t["addr:street"] + " " + (t["addr:housenumber"] || "")).trim(), t["addr:city"]].filter(Boolean).join(", "),
+        web: t.website || t["contact:website"] || "" };
+    }).filter(h => h.lat != null && h.lon != null);
+    mapBox = b; mapFor = S.mode;
+    drawMap(true);
+  }
+  function drawMap(markers) {
+    const c = map.getCenter(), view = map.getBounds();
+    const pool = mapAll.filter(h => mapFilter === "all" || h.lvl === "only");
+    if (markers) {
+      layer.clearLayers();
+      const col = { only: "#2e7d32", yes: "#7cbf55", veg: "#f0a43a" };
+      pool.forEach(h => { h.m = L.circleMarker([h.lat, h.lon], { radius: h.lvl === "only" ? 9 : 7, color: "#fff", weight: 2, fillColor: col[h.lvl], fillOpacity: 1 }).bindPopup(popup(h)).addTo(layer); });
+    }
+    mapHits = pool.filter(h => view.contains([h.lat, h.lon])).map(h => Object.assign(h, { d: map.distance(c, [h.lat, h.lon]) })).sort((x, y) => x.d - y.d);
+    setMsg(mapHits.length ? `${mapHits.length} ${mapHits.length === 1 ? "Ort" : "Orte"} in diesem Ausschnitt.` : "Hier ist noch nichts eingetragen. Verschiebe die Karte oder zoome heraus.");
+    listMap();
+  }
+  const lvlText = h => h.lvl === "only" ? "100 % vegan" : h.lvl === "yes" ? "vegane Gerichte" : "vegetarische Gerichte";
+  const safeUrl = u => /^https?:\/\//i.test(u) ? u : u ? "https://" + u : "";
+  const route = h => `https://maps.apple.com/?daddr=${h.lat},${h.lon}&q=${encodeURIComponent(h.n)}`;
+  const popup = h => `<b>${esc(h.n)}</b><br>${esc([h.k, lvlText(h)].filter(Boolean).join(" · "))}${h.a ? `<br>${esc(h.a)}` : ""}<br><a href="${esc(route(h))}" target="_blank" rel="noopener">Route</a>${h.web ? ` · <a href="${esc(safeUrl(h.web))}" target="_blank" rel="noopener">Webseite</a>` : ""}`;
+  function listMap() {
+    const el = $("#mapList"); if (!el) return;
+    el.innerHTML = mapHits.slice(0, 25).map((h, i) => `<button type="button" class="card place" data-hit="${i}"><span class="dot ${h.lvl}"></span><span><b>${esc(h.n)}</b><small>${esc([h.k, lvlText(h), h.d < 1000 ? Math.round(h.d / 10) * 10 + " m" : (h.d / 1000).toFixed(1).replace(".", ",") + " km"].filter(Boolean).join(" · "))}</small></span></button>`).join("");
+    $$("#mapList [data-hit]").forEach(b => b.onclick = () => { const h = mapHits[+b.dataset.hit]; map.setView([h.lat, h.lon], Math.max(map.getZoom(), 16)); window.scrollTo({ top: 0, behavior: "smooth" });
+      setTimeout(() => h.m && h.m.openPopup(), 700); });
+  }
+  function bindAlltag() {
+    $$("[data-at]").forEach(b => b.onclick = () => { aTab = b.dataset.at; render(); });
+    $$("[data-store]").forEach(b => b.onclick = () => { shop().store = b.dataset.store; save(); render(); });
+    const af = $("#addF"); if (af) af.onsubmit = e => { e.preventDefault(); const v = $("#addIn").value.trim(); if (!v) return; const o = addItems(v); render(); const i = $("#addIn"); if (i) i.focus();
+      toast(o.swapped ? (o.swapped === 1 ? "Automatisch getauscht" : o.swapped + " Sachen automatisch getauscht") : o.added ? "Steht drauf" : "Steht schon drauf"); };
+    const at = $("#autoT"); if (at) at.onchange = () => { shop().auto = at.checked; save(); };
+    const find = id => listOf().find(i => i.id === id), keepY = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
+    $$("[data-tick]").forEach(b => b.onclick = () => { const i = find(b.dataset.tick); if (i) { i.done = !i.done; save(); keepY(); } });
+    $$("[data-del]").forEach(b => b.onclick = () => { const sh = shop(); sh.lists[sh.store] = listOf().filter(i => i.id !== b.dataset.del); save(); keepY(); });
+    $$("[data-keep]").forEach(b => b.onclick = () => { const i = find(b.dataset.keep); if (i) { i.t = i.orig; i.orig = null; save(); keepY(); } });
+    const on = (id, f) => { const el = $("#" + id); if (el) el.onclick = f; };
+    on("clearDone", () => { const sh = shop(); sh.lists[sh.store] = listOf().filter(i => !i.done); save(); keepY(); });
+    on("fromRecipe", recipeSheet);
+    on("shareList", shareList);
+    on("locate", locate);
+    const pf = $("#placeF"); if (pf) pf.onsubmit = e => { e.preventDefault(); const v = $("#placeIn").value.trim(); if (v) findPlace(v); };
+    $$("[data-mf]").forEach(b => b.onclick = () => { mapFilter = b.dataset.mf; $$("[data-mf]").forEach(x => x.setAttribute("aria-selected", x === b)); if (map) drawMap(true); });
+    if ($("#map")) initMap(); else if (map) { map.remove(); map = null; }
   }
 
   /* ---------- Sicherung ---------- */
@@ -401,6 +588,8 @@
     on("reset", () => { $("#resetAsk").hidden = false; $("#reset").hidden = true; });
     on("resetYes", () => { S = fresh(); offset = 0; save(); tab = "hof"; render(); });
     on("resetNo", () => { $("#resetAsk").hidden = true; $("#reset").hidden = false; });
+    $$("[data-rshop]").forEach(b => b.onclick = e => { e.preventDefault(); const r = recipesFor()[+b.dataset.rshop]; const o = addItems(r[3].join(", "), r[0]); toast(o.added ? `${o.added} Zutaten auf dem Zettel für ${storeOf(shop().store)[1]}` : "Steht schon alles drauf"); });
+    bindAlltag();
   }
   $$("#nav [data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); if (tab === "hof" || tab === "rechner") animateCounts(); });
 
