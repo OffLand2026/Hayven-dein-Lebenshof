@@ -27,7 +27,11 @@ Ein Tipp auf ein Tier öffnet sein Profil mit Steckbrief, Charakter, Geschichte,
 besonderen Bedürfnissen und Patenschafts-Status.
 
 Die Tiere stehen in `src/data/animals.ts`. **Das sind im Moment Beispieldaten** –
-dort einfach die echten Tiere eintragen. Statt Fotos zeigt die App vorerst ein Emoji je Tierart.
+dort einfach die echten Tiere eintragen.
+
+**Fotos:** Jedes Tier kann ein Hauptfoto und weitere Galerie-Fotos haben; ein Tipp darauf
+öffnet sie im Vollbild. Wie das geht, steht in [`assets/images/tiere/README.md`](assets/images/tiere/README.md).
+Ohne Foto zeigt die App ein Emoji der Tierart.
 
 ## Aufbau
 
@@ -48,7 +52,7 @@ npx tsc --noEmit           # TypeScript prüfen
 
 ## Nächste Schritte (Ideen)
 
-- Echte Fotos in den Tierprofilen
+- Echte Fotos der Tiere einfügen
 - Patenschaften und Spenden
 - Neuigkeiten vom Hof
 - Termine für Besuchstage und Helfereinsätze

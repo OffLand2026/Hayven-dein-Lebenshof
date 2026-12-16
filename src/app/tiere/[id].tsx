@@ -1,18 +1,22 @@
+import { Image } from 'expo-image';
 import { Link, Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AnimalAvatar } from '@/components/animal-avatar';
+import { PhotoViewer } from '@/components/photo-viewer';
 import { SponsorshipBadge } from '@/components/sponsorship-badge';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-import { ageText, formatDate, getAnimal } from '@/data/animals';
+import { ageText, allPhotos, formatDate, getAnimal } from '@/data/animals';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function TierProfilScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const animal = getAnimal(id);
   const theme = useTheme();
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
 
   if (!animal) {
     return (
@@ -22,6 +26,10 @@ export default function TierProfilScreen() {
       </ThemedView>
     );
   }
+
+  const photos = allPhotos(animal);
+  // Galerie-Fotos beginnen in `photos` nach dem Hauptfoto.
+  const galleryOffset = animal.photo ? 1 : 0;
 
   const facts: [string, string][] = [
     ['Tierart', animal.species],
@@ -42,7 +50,23 @@ export default function TierProfilScreen() {
         {Platform.OS === 'web' && <BackLink />}
 
         <View style={styles.hero}>
-          <AnimalAvatar species={animal.species} size={120} />
+          {animal.photo ? (
+            <Pressable
+              onPress={() => setViewerIndex(0)}
+              accessibilityRole="imagebutton"
+              accessibilityLabel={`Foto von ${animal.name} vergrößern`}
+              style={styles.heroPhotoWrap}>
+              <Image
+                source={animal.photo}
+                style={styles.heroPhoto}
+                contentFit="cover"
+                transition={200}
+                accessibilityIgnoresInvertColors
+              />
+            </Pressable>
+          ) : (
+            <AnimalAvatar species={animal.species} size={120} />
+          )}
           <ThemedText type="subtitle">{animal.name}</ThemedText>
           <SponsorshipBadge status={animal.sponsorship} style={styles.heroBadge} />
         </View>
@@ -71,6 +95,33 @@ export default function TierProfilScreen() {
           </View>
         </View>
 
+        {animal.gallery && animal.gallery.length > 0 && (
+          <View style={styles.block}>
+            <ThemedText type="smallBold">Fotos</ThemedText>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.gallery}>
+              {animal.gallery.map((photo, i) => (
+                <Pressable
+                  key={i}
+                  onPress={() => setViewerIndex(galleryOffset + i)}
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel={`Foto ${i + 1} von ${animal.name} vergrößern`}
+                  style={({ pressed }) => pressed && styles.pressed}>
+                  <Image
+                    source={photo}
+                    style={styles.thumb}
+                    contentFit="cover"
+                    transition={200}
+                    accessibilityIgnoresInvertColors
+                  />
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
         <View style={styles.block}>
           <ThemedText type="smallBold">Geschichte</ThemedText>
           <ThemedText>{animal.story}</ThemedText>
@@ -92,6 +143,13 @@ export default function TierProfilScreen() {
           </ThemedText>
         </ThemedView>
       </View>
+
+      <PhotoViewer
+        photos={photos}
+        index={viewerIndex}
+        onChangeIndex={setViewerIndex}
+        title={animal.name}
+      />
     </ScrollView>
   );
 }
@@ -121,6 +179,22 @@ const styles = StyleSheet.create({
   hero: {
     alignItems: 'center',
     gap: Spacing.two,
+  },
+  heroPhotoWrap: {
+    width: '100%',
+  },
+  heroPhoto: {
+    width: '100%',
+    aspectRatio: 4 / 3,
+    borderRadius: Spacing.four,
+  },
+  gallery: {
+    gap: Spacing.two,
+  },
+  thumb: {
+    width: 120,
+    height: 120,
+    borderRadius: Spacing.three,
   },
   heroBadge: {
     alignSelf: 'center',

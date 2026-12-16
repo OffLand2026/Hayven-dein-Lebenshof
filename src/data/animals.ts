@@ -9,6 +9,14 @@ export type Species = 'Schwein' | 'Rind' | 'Huhn' | 'Ziege' | 'Schaf' | 'Pferd';
 
 export type Sponsorship = 'gesucht' | 'vergeben';
 
+/**
+ * Ein Foto: entweder eine Bilddatei aus dem Projekt,
+ *   z. B. require('@/assets/images/tiere/rosalie.jpg'),
+ * oder eine Internetadresse,
+ *   z. B. 'https://example.org/fotos/rosalie.jpg'.
+ */
+export type Photo = number | string;
+
 export type Animal = {
   id: string;
   name: string;
@@ -24,6 +32,10 @@ export type Animal = {
   story: string;
   specialNeeds?: string;
   sponsorship: Sponsorship;
+  /** Hauptfoto für Liste und Profil. Ohne Foto wird ein Emoji angezeigt. */
+  photo?: Photo;
+  /** Weitere Fotos, die im Profil unter „Fotos“ erscheinen. */
+  gallery?: Photo[];
 };
 
 export const speciesEmoji: Record<Species, string> = {
@@ -129,6 +141,11 @@ export const animals: Animal[] = [
     sponsorship: 'gesucht',
   },
 ];
+
+/** Alle Fotos eines Tiers: zuerst das Hauptfoto, dann die Galerie. */
+export function allPhotos(animal: Animal): Photo[] {
+  return [...(animal.photo ? [animal.photo] : []), ...(animal.gallery ?? [])];
+}
 
 export function getAnimal(id: string): Animal | undefined {
   return animals.find((animal) => animal.id === id);

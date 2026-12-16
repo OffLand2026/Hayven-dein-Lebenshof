@@ -64,7 +64,7 @@ export default function TiereScreen() {
             <Link key={animal.id} href={`/tiere/${animal.id}`} asChild>
               <Pressable style={({ pressed }) => pressed && styles.pressed}>
                 <ThemedView type="backgroundElement" style={styles.card}>
-                  <AnimalAvatar species={animal.species} />
+                  <AnimalAvatar species={animal.species} photo={animal.photo} />
                   <View style={styles.cardText}>
                     <ThemedText type="smallBold" style={styles.name}>
                       {animal.name}
