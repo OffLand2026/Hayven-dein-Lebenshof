@@ -3,13 +3,19 @@
 (function () {
   "use strict";
 
-  /* Gerettete Tiere pro Jahr (Animal Charity Evaluators, weltweiter Durchschnitt, Wirbeltiere).
-     Vegetarisch: Fleisch und Fisch. Vegan: zusätzlich etwa eine Legehenne. */
+  /* Verschonte Tiere pro Jahr. Grundlage: Animal Charity Evaluators (2021), weltweiter Durchschnitt,
+     nur Wirbeltiere: etwa 105 Tiere für ein rein pflanzliches Jahr. Für vegetarisch sind Eier und Milch
+     abgezogen (etwa eine Legehenne, ein männliches Küken, anteilig Milchkuh und Kalb). */
   const SAVED = {
-    veggie: [["Wildfische", 79], ["Zuchtfische", 14], ["Fleischtiere", 12]],
-    vegan: [["Wildfische", 79], ["Zuchtfische", 14], ["Fleischtiere", 12], ["Legehennen", 1]]
+    vegan: [["Wildfische", 78], ["Zuchtfische", 14], ["Hühner, Schweine, Rinder", 11], ["Legehenne und Küken", 2]],
+    veggie: [["Wildfische", 78], ["Zuchtfische", 14], ["Hühner, Schweine, Rinder", 11]]
   };
-  const PER_DAY = { veggie: 105 / 365, vegan: 106 / 365 };
+  const PER_DAY = { vegan: 105 / 365, veggie: 103 / 365 };
+  /* Warum der Unterschied klein ist, und was vegan trotzdem ausmacht */
+  const WHY = {
+    count: "Gezählt wird jedes Tier einzeln, und die meisten davon sind Fische. Für Eier und Milch werden pro Person und Jahr nur wenige Tiere gehalten, darum liegen vegan und vegetarisch bei der Zahl nah beieinander.",
+    time: "Der Unterschied liegt in der Lebenszeit: Eine Legehenne lebt etwa eineinhalb Jahre im Stall, eine Milchkuh oft vier bis fünf Jahre, und jedes Jahr wird sie für die Milch erneut trächtig. Dazu kommen die männlichen Küken und Kälber, die keine Eier oder Milch geben."
+  };
 
   /* Tiere: Zeichnung (Ursprung an den Füßen), Ansichtsfenster, Gewicht beim Einzug, Weg */
   const ART = {
@@ -175,5 +181,74 @@
     "{n} hat die ganze Nacht am Zaun gewartet. Schön, dass du wieder da bist."
   ];
 
-  window.HAYVEN_DATA = { SAVED, PER_DAY, ART, NAMES, TRAITS, STORY, CH_AT, CH_T, HARD, KNOW, SWAPS, RECIPES, COMFORT };
+
+  /* Startprogramm: 21 Tage, für alle, die vegan oder vegetarisch werden wollen. [Titel, Text, Aufgabe, Weg] */
+  const START = [
+    ["Warum willst du starten?", "Wer sein Warum kennt, bleibt dran. Für die Tiere, fürs Klima, für die Gesundheit: Alles zählt.", "Schreib dir einen Satz auf, warum du startest.", "both"],
+    ["Ein Frühstück tauschen", "Fang mit der leichtesten Mahlzeit an. Haferflocken mit Obst, Brot mit Hummus oder Erdnussbutter.", "Iss morgen ein pflanzliches Frühstück.", "both"],
+    ["Vorräte checken", "Schau in deinen Schrank: Nudeln, Reis, Linsen, Tomaten aus der Dose. Vieles ist schon pflanzlich.", "Finde fünf Dinge zu Hause, die schon passen.", "both"],
+    ["Fleisch ersetzen", "Linsen in die Bolognese, Kichererbsen in den Salat, Räuchertofu in die Pfanne.", "Koch ein Gericht, in dem sonst Fleisch wäre.", "both"],
+    ["Fisch ersetzen", "Fische sind die meisten Tiere, die du verschonst. Jod bekommst du über Jodsalz, Omega-3 aus Leinöl und Walnüssen.", "Stell auf Jodsalz um, falls du es noch nicht hast.", "both"],
+    ["Pflanzendrink probieren", "Hafer, Soja, Mandel: Jeder schmeckt anders. Im Kaffee schäumen Barista-Sorten am besten.", "Probier zwei Pflanzendrinks und such dir einen Liebling.", "vegan"],
+    ["Einkaufen mit Blick", "Achte auf das V-Label oder die Zutatenliste. Gelatine, Fischsoße und Fleischbrühe verstecken sich gern.", "Lies beim nächsten Einkauf drei Zutatenlisten.", "both"],
+    ["Eier beim Backen", "Ein Ei ersetzt du mit 1 EL Leinsamen und 3 EL Wasser oder mit 3 EL Apfelmus.", "Back etwas ohne Ei, zum Beispiel Bananenbrot.", "vegan"],
+    ["Käse ist kein Muss", "Käse ist für viele das Schwerste. Hefeflocken, Cashewcreme und guter Hummus helfen.", "Mach den Cashew-Aufstrich aus den Rezepten.", "vegan"],
+    ["Lab im Käse", "Viele Hartkäse wie Parmesan werden mit Lab aus dem Kälbermagen gemacht. Es gibt sie auch mit mikrobiellem Lab.", "Prüf deinen Lieblingskäse auf das Lab.", "veggie"],
+    ["Satt bleiben", "Hülsenfrüchte, Vollkorn und Nüsse machen lange satt. Hunger ist oft nur zu wenig Eiweiß.", "Iss heute eine Portion Hülsenfrüchte.", "both"],
+    ["B12 klären", "Vitamin B12 steckt fast nur in tierischen Lebensmitteln. Vegan brauchst du ein Präparat, vegetarisch lohnt sich ein Blick auf den Wert.", "Besorg dir B12 oder frag in der Hausarztpraxis nach.", "both"],
+    ["Auswärts essen", "Schau vorher auf die Karte. Viele Restaurants passen Gerichte gern an, wenn man freundlich fragt.", "Such dir ein Restaurant mit pflanzlichen Gerichten in deiner Nähe.", "both"],
+    ["Familie und Freunde", "Du musst niemanden überzeugen. Ein gutes Essen sagt mehr als jede Diskussion.", "Koch oder bring etwas mit, das allen schmeckt.", "both"],
+    ["Eine ganze Woche planen", "Wer plant, greift seltener zu Notlösungen. Drei feste Lieblingsgerichte reichen für den Anfang.", "Schreib drei Gerichte auf, die du diese Woche kochst.", "both"],
+    ["Snacks parat haben", "Nüsse, Obst, Gemüsesticks mit Hummus. Hunger unterwegs ist die häufigste Falle.", "Pack dir morgen einen Snack ein.", "both"],
+    ["Ausrutscher sind okay", "Ein Ausrutscher ist kein Scheitern. Jede pflanzliche Mahlzeit zählt, auch nach einem schwachen Tag.", "Sei heute nett zu dir.", "both"],
+    ["Neues ausprobieren", "Tempeh, Seitan, Jackfruit, Linsennudeln: Es gibt so viel zu entdecken.", "Kauf ein Produkt, das du noch nie probiert hast.", "both"],
+    ["Milch im Versteck", "Milchpulver und Molke stecken in Chips, Brot und Schokolade. Dunkle Schokolade ist oft ohne.", "Finde eine Schokolade ohne Milch.", "vegan"],
+    ["Rückblick", "Schau, wie viele Tiere schon auf deinem Hof leben. Das hast du geschafft.", "Lies die Geschichte von einem deiner Tiere.", "both"],
+    ["Dein neuer Alltag", "Drei Wochen, viele neue Gewohnheiten. Ab jetzt kannst du sagen: Ich lebe so.", "Entscheide, wie es für dich weitergeht.", "both"]
+  ];
+
+  /* Wusstest du? Lebensmittel und Getränke, bei denen man es oft nicht weiß.
+     [Name, Antwort: vegan | veggie | nein | oft, Erklärung]  oft = kommt auf die Sorte an */
+  const DYK = [
+    ["Gummibärchen", "nein", "Klassische Gummibärchen enthalten Gelatine aus Schweine- oder Rinderhaut und -knochen. Es gibt sie aber auch mit Pektin oder Stärke."],
+    ["Rotwein", "oft", "Wein wird manchmal mit Gelatine, Hühnereiweiß oder Hausenblase (aus Fischblasen) geklärt. Auf dem Etikett steht das nicht immer, das V-Label hilft."],
+    ["Apfelsaft (klar)", "oft", "Klarer Saft kann mit Gelatine geklärt sein. Naturtrüber Saft ist meist nicht geklärt."],
+    ["Bier", "vegan", "Bier nach dem deutschen Reinheitsgebot besteht aus Wasser, Malz, Hopfen und Hefe und ist damit fast immer vegan."],
+    ["Pommes", "oft", "In Belgien und den Niederlanden werden Pommes traditionell oft in Rindertalg frittiert. In Deutschland meist in Pflanzenöl."],
+    ["Parmesan", "nein", "Echter Parmigiano Reggiano wird immer mit tierischem Lab aus dem Kälbermagen hergestellt, ist also nicht einmal vegetarisch."],
+    ["Worcestershiresauce", "nein", "Die klassische Rezeptur enthält Sardellen. Es gibt vegane Varianten."],
+    ["Caesar-Dressing", "nein", "Das Original enthält Sardellen und Parmesan."],
+    ["Rote Süßigkeiten (E120)", "nein", "Der Farbstoff Karmin (E120) wird aus Schildläusen gewonnen. Er steckt manchmal in Süßigkeiten, Joghurt und Getränken."],
+    ["Glänzende Äpfel und Dragees (E904)", "veggie", "Schellack (E904) ist ein Harz aus den Ausscheidungen der Lackschildlaus. Er sorgt für Glanz auf Dragees und manchmal auf Obst."],
+    ["Brot und Brötchen", "oft", "Viele Brote sind vegan, manche enthalten aber Milch, Butter, Joghurt oder Ei. Ein Blick auf die Zutaten hilft."],
+    ["Nudeln", "oft", "Trockene Hartweizennudeln sind fast immer vegan. Frische Pasta und Eiernudeln enthalten Ei."],
+    ["Chips", "oft", "Gesalzene Chips sind meist vegan. Paprika-, Sour-Cream- oder Käsechips enthalten oft Milchpulver oder Molke."],
+    ["Dunkle Schokolade", "oft", "Viele Zartbitterschokoladen sind ohne Milch. Manche enthalten aber Butterreinfett oder Milchpulver."],
+    ["Vitamin D in Säften", "veggie", "Vitamin D3 wird oft aus Wollfett (Lanolin) von Schafen gewonnen. Das ist vegetarisch, aber nicht vegan. Vegan ist D3 aus Flechten."],
+    ["Pesto", "oft", "Pesto Genovese enthält Parmesan oder Pecorino, oft mit tierischem Lab. Es gibt viele vegane Pestos."],
+    ["Marshmallows", "nein", "Klassische Marshmallows enthalten Gelatine."],
+    ["Margarine", "oft", "Die meisten Margarinen sind vegan, manche enthalten aber Molke, Joghurt oder Fischöl."],
+    ["Ketchup und Senf", "vegan", "Klassischer Ketchup und Senf sind fast immer vegan."],
+    ["Fruchtgummi mit Glanz", "oft", "Auch ohne Gelatine kann Bienenwachs (E901) oder Schellack (E904) für den Glanz sorgen. Das ist vegetarisch, aber nicht vegan."],
+    ["Sorbet", "oft", "Sorbet ist meist vegan, manchmal wird aber Eiweiß oder Honig verwendet."],
+    ["Cola und Limonade", "vegan", "Die meisten Softdrinks sind vegan. Ausnahmen sind rote Getränke mit Karmin (E120)."],
+    ["Backwaren mit L-Cystein (E920)", "oft", "L-Cystein macht Teig geschmeidiger. Es kann aus Federn oder Schweineborsten stammen, aber auch pflanzlich oder synthetisch hergestellt sein."],
+    ["Instant-Kartoffelpüree", "oft", "Fertigpüree enthält oft Milchpulver. Es gibt Sorten ohne, oder man macht es mit Pflanzendrink selbst."]
+  ];
+
+  /* Bald neu: angekündigte Produkte (Stand Dezember 2026, nach Medienberichten, kann sich ändern).
+     [Produkt, Marke, Wann, Weg, Info] */
+  const SOON = [
+    ["Haribo Pommes sauer ohne Gelatine", "Haribo", "Anfang 2027", "vegan", "Eine Rezeptur ohne Gelatine soll in Deutschland, Österreich und der Schweiz starten."],
+    ["Pflanzliche Grill-Range „Like On Fire“", "Like", "ab April 2027", "vegan", "Fünf neue oder überarbeitete Grillprodukte, darunter eine Jalapeño-Bratwurst."],
+    ["Mimo Cookie Dough", "Mimo", "2027", "vegan", "Veganer Keksteig aus der Tiefkühltruhe, bisher aus den Niederlanden bekannt."],
+    ["Aufschnitt „Lachsschinken-Style“", "Billie Green", "zum Veganuary 2027", "vegan", "Pflanzlicher Aufschnitt im Lachsschinken-Stil."],
+    ["„AllesGönner“", "Billie Green", "zum Veganuary 2027", "vegan", "Eine Art Tofu-Alternative aus Weizen- und Erbseneiweiß."]
+  ];
+  const SOON_SRC = "Quellen: This Is Vegan, vegconomist, Lebensmittel Praxis (Stand Dezember 2026). Termine können sich ändern.";
+
+  /* Einstieg: Zahlen weltweit (FAO; Fische: Schätzung fishcount.org.uk) */
+  const WORLD = [["über 80 Milliarden", "Landtiere werden jedes Jahr für unser Essen geschlachtet."], ["geschätzt über eine Billion", "Fische werden jedes Jahr gefangen oder gezüchtet."]];
+
+  window.HAYVEN_DATA = { WHY, START, DYK, SOON, SOON_SRC, WORLD, SAVED, PER_DAY, ART, NAMES, TRAITS, STORY, CH_AT, CH_T, HARD, KNOW, SWAPS, RECIPES, COMFORT };
 })();
