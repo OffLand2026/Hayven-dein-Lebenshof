@@ -151,3 +151,17 @@ body.dark-intro{background:#0e1630;color:#eef0e2}
 .opts.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(prefers-reduced-motion:reduce){.story .line,.heart,.floaters span,.sr .walk,.drift{animation:none;opacity:1}.floaters,.heart{display:none}.sr .night,.sr .sun,.sr .gl,.sr .gr{transition:none}}
 .inline input{flex:1;width:auto}.inline .btn{flex:none}
+/* Rechner und Umweltwerte */
+.env{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.env div{border-radius:18px;padding:12px 14px;background:#e3f2fb;color:#153a52}
+.env div+div{background:#dff1f7;color:#14465a}
+.env b{display:block;font:700 24px Fredoka,sans-serif}
+.env span{font-size:14px}
+.mini .co{background:#e3f2fb;color:#153a52;border:0}.mini .wa{background:#dff1f7;color:#14465a;border:0}
+.mini .co span,.mini .wa span{color:inherit;opacity:.8}
+.calc{display:grid;gap:10px}
+.ct{border-radius:22px;padding:18px;display:grid;gap:2px}
+.ct b{font:700 clamp(34px,10vw,46px)/1.05 Fredoka,sans-serif}
+.ct span{font-weight:800}
+.ct small{font-size:14px;opacity:.8}
+.ct.an{background:#ffe7de;color:#6b2412}.ct.co{background:#e3f2fb;color:#153a52}.ct.wa{background:#dff1f7;color:#14465a}

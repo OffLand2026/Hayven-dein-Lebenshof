@@ -58,6 +58,10 @@
   const friendOf = a => { let f = S.animals.find(x => x.id === a.friend); if (!f) f = S.animals.find(x => x.id !== a.id); return f ? f.n : "der alte Hofhund vom Nachbarn"; };
   const storyOf = a => D.STORY[a.art][a.var % D.STORY[a.art].length].map(t => t.replaceAll("{n}", a.n).replaceAll("{o}", friendOf(a)));
   const num = x => x >= 10 ? Math.round(x).toLocaleString("de-DE") : x >= 1 ? x.toFixed(1).replace(".", ",") : x.toFixed(2).replace(".", ",");
+  const envDay = (k, m) => D.ENV[k][m || S.mode];
+  const envSaved = k => S.preDays * envDay(k) + S.days.reduce((a, d) => a + d.f * envDay(k, d.mode), 0);
+  const fCO2 = kg => kg >= 1000 ? (kg / 1000).toFixed(kg >= 10000 ? 0 : 1).replace(".", ",") + " t" : Math.round(kg).toLocaleString("de-DE") + " kg";
+  const fL = l => l >= 1e6 ? (l / 1e6).toFixed(1).replace(".", ",") + " Mio. l" : Math.round(l).toLocaleString("de-DE") + " l";
   const steps = () => D.START.filter(s => s[3] === "both" || s[3] === S.mode);
 
   /* ---------- Tiere zeichnen ---------- */
@@ -148,6 +152,7 @@
       <div><b>${goodDays().toLocaleString("de-DE")}</b><span>gute Tage</span></div>
       <div><b>${streak().toLocaleString("de-DE")}</b><span>in Folge</span></div>
     </div>
+    <div class="env"><div><b>${fCO2(envSaved("co2"))}</b><span>CO₂ gespart</span></div><div><b>${fL(envSaved("water"))}</b><span>Wasser gespart</span></div></div>
     ${c ? `<div class="card comfort">${pic(c, 56)}<p>${esc(pick(D.COMFORT).replaceAll("{n}", c.n))}</p></div>` : ""}
     ${startCard()}
     <div class="card">
@@ -174,7 +179,7 @@
 
   const ANS = { vegan: ["Vegan", "ok"], veggie: ["Vegetarisch, aber nicht vegan", "mid"], nein: ["Nicht vegetarisch", "no"], oft: ["Kommt auf die Sorte an", "mid"] };
   function viewWissen() {
-    const T = [["wissen", "Wissen"], ["dyk", "Wusstest du?"], ["bald", "Bald neu"], ["ersatz", "Ersatz"], ["rezepte", "Rezepte"]];
+    const T = [["wissen", "Wissen"], ["rechner", "Rechner"], ["dyk", "Wusstest du?"], ["bald", "Bald neu"], ["ersatz", "Ersatz"], ["rezepte", "Rezepte"]];
     const seg = `<div class="tabs" role="tablist">${T.map(([k, n]) => `<button type="button" role="tab" id="kt-${k}" data-kt="${k}" aria-selected="${kTab === k}">${n}</button>`).join("")}</div>`;
     let body = "";
     if (kTab === "wissen") {
@@ -182,6 +187,8 @@
       <div class="card soft"><h3>Warum ist vegan kaum mehr als vegetarisch?</h3><p>${esc(D.WHY.count)}</p><p>${esc(D.WHY.time)}</p></div>
       <div class="list">${D.KNOW.filter(k => (k[1] === "both" || k[1] === S.mode) && (kFilter === "all" || k[0] === kFilter)).map(k => `<div class="card"><p class="eyebrow">${{ tiere: "Tiere", naehr: "Nährstoffe", alltag: "Alltag" }[k[0]]}</p><h3>${esc(k[2])}</h3><p>${esc(k[3])}</p></div>`).join("")}</div>
       <p class="muted small">Die Nährstoff-Karten orientieren sich an der Deutschen Gesellschaft für Ernährung. Bei gesundheitlichen Fragen hol dir bitte ärztlichen Rat.</p>`;
+    } else if (kTab === "rechner") {
+      body = calc();
     } else if (kTab === "dyk") {
       const n = Object.keys(S.dyk).length, ok = Object.values(S.dyk).filter(Boolean).length;
       body = `<p class="muted">Bei diesen Lebensmitteln und Getränken weiß man es oft nicht. Tipp auf deine Vermutung.${n ? ` Bisher ${ok} von ${n} richtig.` : ""}</p>
@@ -199,6 +206,25 @@
       body = `<div class="list">${D.RECIPES.filter(r => r[2] === "vegan" || S.mode === "veggie").map(r => `<details class="card recipe"><summary><span><p class="eyebrow">${r[1]} Min. · ${r[2] === "vegan" ? "vegan" : "vegetarisch"}</p><h3>${esc(r[0])}</h3></span></summary><ul>${r[3].map(i => `<li>${esc(i)}</li>`).join("")}</ul><p>${esc(r[4])}</p></details>`).join("")}</div>`;
     }
     return `<header class="top"><h1>Wissen</h1></header>${seg}${body}`;
+  }
+
+  /* Rechner: was man in einer Zeitspanne schont */
+  const SPANS = [[1, "1 Tag"], [7, "1 Woche"], [30, "1 Monat"], [365, "1 Jahr"], [1826, "5 Jahre"]];
+  let cMode = null, cDays = 365;
+  function calc() {
+    const m = cMode || S.mode, mine = goodDays();
+    const t = cDays, co2 = t * envDay("co2", m), w = t * envDay("water", m), an = t * rate(m);
+    const L = SPANS.concat(mine > 0 ? [[-1, "So lange wie du"]] : []);
+    return `<p class="muted">Was du schonst, wenn du ${m === "vegan" ? "vegan" : "vegetarisch"} lebst statt mit durchschnittlich viel Fleisch.</p>
+      <div class="seg">${[["vegan", "Vegan"], ["veggie", "Vegetarisch"]].map(([k, n]) => `<button type="button" id="cm-${k}" data-cm="${k}" aria-selected="${m === k}">${n}</button>`).join("")}</div>
+      <div class="chips">${L.map(([d, n]) => `<button type="button" class="chip" id="cs-${d < 0 ? "mine" : d}" data-cs="${d < 0 ? mine : d}" aria-pressed="${(d < 0 ? mine : d) === t}">${n}</button>`).join("")}</div>
+      <div class="calc">
+        <div class="ct an"><b>${num(an)}</b><span>Tiere verschont</span></div>
+        <div class="ct co"><b>${fCO2(co2)}</b><span>CO₂ weniger</span><small>so viel wie etwa ${Math.round(co2 / D.ENV.car).toLocaleString("de-DE")} km Autofahrt</small></div>
+        <div class="ct wa"><b>${fL(w)}</b><span>Wasser gespart</span><small>etwa ${num(w / D.ENV.tub)} volle Badewannen</small></div>
+      </div>
+      <div class="card soft"><h3>Und Getreide oder Wald?</h3><p>Manche Online-Rechner nennen dafür sehr hohe Zahlen pro Tag, oft ohne nachvollziehbare Quelle. Hayven zeigt nur Werte aus einer großen, begutachteten Studie. Klar ist: Eine vegane Ernährung braucht laut derselben Studie nur etwa ein Viertel der Fläche einer fleischreichen Ernährung.</p></div>
+      <p class="muted small">${esc(D.ENV.src)} Tiere: Animal Charity Evaluators (2021). Alles sind Durchschnittswerte, im Einzelfall kann es mehr oder weniger sein.</p>`;
   }
 
   function viewMehr() {
@@ -224,6 +250,8 @@
     $$("[data-kt]").forEach(b => b.onclick = () => { kTab = b.dataset.kt; render(); });
     $$("[data-kf]").forEach(b => b.onclick = () => { kFilter = b.dataset.kf; render(); });
     $$("[data-dyk]").forEach(b => b.onclick = () => { const d = D.DYK[+b.dataset.dyk]; S.dyk[d[0]] = d[1] === "oft" || b.dataset.g === d[1]; save(); const y = window.scrollY; render(); window.scrollTo(0, y); });
+    $$("[data-cm]").forEach(b => b.onclick = () => { cMode = b.dataset.cm; render(); });
+    $$("[data-cs]").forEach(b => b.onclick = () => { cDays = +b.dataset.cs; render(); });
     on("dykReset", () => { S.dyk = {}; save(); render(); });
     $$("[data-mode]").forEach(b => b.onclick = () => { S.mode = b.dataset.mode; save(); render(); toast("Weg: " + wayWord()); });
     $$("[data-path]").forEach(b => b.onclick = () => { if (S.path === b.dataset.path) return; S.path = b.dataset.path; if (S.path === "werden") { S.start = today(); S.tasks = []; } else if (!S.since) S.since = today(); save(); render(); });
@@ -371,13 +399,14 @@
         <p class="eyebrow">Willkommen bei Hayven</p><h1>So viele Tiere kannst du verschonen</h1>
         <div class="seg" role="tablist">${[["vegan", "Vegan"], ["veggie", "Vegetarisch"]].map(([k, n]) => `<button type="button" id="rm-${k}" data-rm="${k}" aria-selected="${S.mode === k}">${n}</button>`).join("")}</div>
         <div class="count"><b id="cnt">0</b><span>Tiere im Jahr</span></div>
-        <div class="mini"><div><b id="cw">${num(yearOf() / 52)}</b><span>pro Woche</span></div><div><b id="cd">${num(yearOf() / 365)}</b><span>pro Tag</span></div></div>
+        <div class="mini"><div><b id="cw">${num(yearOf() / 52)}</b><span>Tiere pro Woche</span></div><div><b id="cd">${num(yearOf() / 365)}</b><span>Tiere pro Tag</span></div>
+          <div class="co"><b id="cc">${fCO2(365 * envDay("co2"))}</b><span>CO₂ weniger im Jahr</span></div><div class="wa"><b id="cwa">${fL(365 * envDay("water"))}</b><span>Wasser im Jahr</span></div></div>
         <details class="why card soft"><summary>Warum ist vegan kaum mehr als vegetarisch?</summary><p>${esc(D.WHY.count)}</p><p>${esc(D.WHY.time)}</p></details>
-        <p class="muted small">Weltweiter Durchschnitt, nur Wirbeltiere (Animal Charity Evaluators). Die meisten davon sind Fische.</p>
+        <p class="muted small">Tiere: weltweiter Durchschnitt, nur Wirbeltiere (Animal Charity Evaluators), die meisten davon Fische. CO₂ und Wasser: verglichen mit einer Ernährung mit durchschnittlich viel Fleisch (Scarborough u. a. 2023).</p>
         <button class="btn" id="on1" type="button">${ob.replay ? "Zurück zu meinem Hof" : "Weiter"}</button></div>`;
       requestAnimationFrame(() => requestAnimationFrame(() => { const sr = $("#sr"); if (sr) sr.classList.add("day"); }));
       setTimeout(() => countUp($("#cnt"), yearOf(), 2200), reduce() ? 0 : 1600);
-      $$("[data-rm]").forEach(b => b.onclick = () => { S.mode = b.dataset.rm; $$("[data-rm]").forEach(x => x.setAttribute("aria-selected", x === b)); countUp($("#cnt"), yearOf(), 600); $("#cw").textContent = num(yearOf() / 52); $("#cd").textContent = num(yearOf() / 365); });
+      $$("[data-rm]").forEach(b => b.onclick = () => { S.mode = b.dataset.rm; $$("[data-rm]").forEach(x => x.setAttribute("aria-selected", x === b)); countUp($("#cnt"), yearOf(), 600); $("#cw").textContent = num(yearOf() / 52); $("#cd").textContent = num(yearOf() / 365); $("#cc").textContent = fCO2(365 * envDay("co2")); $("#cwa").textContent = fL(365 * envDay("water")); });
       $("#on1").onclick = () => { if (ob.replay) { ob.replay = false; save(); render(); } else onboarding("path"); };
     } else if (step === "path") {
       V.innerHTML = `<div class="intro"><p class="eyebrow">Schritt 1 von 3</p><h1>Wo stehst du gerade?</h1>
@@ -431,6 +460,7 @@
       <p class="eyebrow">${Cap(wayWord())} seit ${fmt(S.since)}</p>
       <h1>Schau, wer schon auf dich wartet</h1>
       <div class="count"><b id="cnt">0</b><span>Tiere hast du schon verschont</span></div>
+      <div class="env"><div><b>${fCO2(envSaved("co2"))}</b><span>CO₂ gespart</span></div><div><b>${fL(envSaved("water"))}</b><span>Wasser gespart</span></div></div>
       <p>${made.length} von ihnen leben ab heute auf ${esc(S.farm)}. Jedes hat einen Namen und eine Geschichte, die du lesen kannst.</p>
       <button class="btn" id="wel" type="button">Zu meinem Hof</button></div>`;
     countUp($("#cnt"), Math.floor(S.pre), 2600);
