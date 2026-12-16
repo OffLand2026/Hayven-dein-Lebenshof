@@ -130,8 +130,21 @@
     $("#nav").hidden = false;
     document.body.classList.remove("dark-intro");
     $$("#nav [data-tab]").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
-    $("#view").innerHTML = tab === "hof" ? viewHof() : tab === "tiere" ? viewTiere() : tab === "wissen" ? viewWissen() : tab === "rechner" ? `<header class="top"><h1>Rechner</h1></header>${calc()}` : tab === "alltag" ? viewAlltag() : viewMehr();
-    bind();
+    try {
+      $("#view").innerHTML = tab === "hof" ? viewHof() : tab === "tiere" ? viewTiere() : tab === "wissen" ? viewWissen() : tab === "rechner" ? `<header class="top"><h1>Rechner</h1></header>${calc()}` : tab === "alltag" ? viewAlltag() : viewMehr();
+      bind();
+    } catch (e) { broken(e); }
+  }
+  /* Passt etwas nicht zusammen (meist halb geladenes Update), alles frisch laden. Dein Hof bleibt dabei erhalten. */
+  function broken(e) {
+    $("#view").innerHTML = `<header class="top"><h1>Kurz neu laden</h1></header><div class="card"><p>Hayven hat gerade ein Update bekommen und ist noch nicht ganz fertig geladen. Deine Tiere und Daten bleiben erhalten.</p>
+      <button class="btn" type="button" id="hardReload">Jetzt neu laden</button><p class="muted small">${esc(e && e.message || "")}</p></div>`;
+    $("#hardReload").onclick = hardReload;
+  }
+  async function hardReload() {
+    try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (e) {}
+    try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.update(); } catch (e) {}
+    location.reload();
   }
 
   const ANS = { vegan: ["Vegan", "ok"], veggie: ["Vegetarisch, aber nicht vegan", "mid"], nein: ["Nicht vegetarisch", "no"], oft: ["Kommt auf die Sorte an", "mid"] };
@@ -294,6 +307,7 @@
     <div class="card"><h3>Dein Warum</h3><form id="whyF" class="stepf"><textarea id="whyIn" rows="2" maxlength="200" aria-label="Dein Warum" placeholder="Ich mache das, weil …">${esc(S.why)}</textarea><button class="btn small" type="submit">Speichern</button></form><p class="muted small">Erscheint auf deinem Hof und erinnert dich an schweren Tagen.</p></div>
     <div class="card"><h3>Name deines Hofs</h3><form id="farmF" class="inline"><input id="farmName" maxlength="24" value="${esc(S.farm)}" aria-label="Name deines Hofs"><button class="btn small" type="submit">Speichern</button></form></div>
     ${backupCard()}
+    <div class="card"><h3>App neu laden</h3><p class="muted">Hilft, wenn nach einem Update etwas nicht richtig angezeigt wird. Dein Hof bleibt erhalten.</p><button class="btn ghost" type="button" id="hardReload2">Neu laden</button></div>
     <div class="card"><h3>Einstieg noch einmal ansehen</h3><button class="btn ghost" type="button" id="replay">Einstieg abspielen</button></div>
     <div class="card"><h3>Testmodus</h3><p class="muted">Mehrere Tage hintereinander eintragen, um Einzüge und Kapitel auszuprobieren.</p>
       <label class="toggle"><input type="checkbox" id="testT" ${S.test ? "checked" : ""}> Testmodus an</label></div>
@@ -382,7 +396,7 @@
       <p class="muted small" id="mapMsg" aria-live="polite">${esc(mapMsg || "Suche einen Ort oder tippe auf „In meiner Nähe“.")}</p>
       <p class="legend small"><span class="dot only"></span>100 % vegan <span class="dot yes"></span>vegane Gerichte${S.mode === "veggie" ? ` <span class="dot veg"></span>vegetarisch` : ""}</p></div>
     <div id="mapList" class="list"></div>
-    <p class="muted small">Daten von OpenStreetMap-Mitwirkenden. Die Angaben pflegen Freiwillige, manches fehlt oder ist veraltet. Fehlt dein Lieblingsort, kannst du ihn auf openstreetmap.org selbst eintragen.</p>`;
+    <p class="muted small">Daten von OpenStreetMap-Mitwirkenden, jede Woche aktualisiert. Die Angaben pflegen Freiwillige, manches fehlt oder ist veraltet. Fehlt dein Lieblingsort, kannst du ihn auf openstreetmap.org selbst eintragen.</p>`;
   }
   function loadLeaflet() {
     if (window.L) return Promise.resolve();
@@ -396,18 +410,18 @@
     loadLeaflet().then(() => {
       const el = $("#map"); if (!el) return;
       if (map) { map.remove(); map = null; }
-      map = L.map(el, { zoomControl: true, attributionControl: true }).setView(mapView ? mapView.c : [51.2, 10.4], mapView ? mapView.z : 6);
+      map = L.map(el, { zoomControl: true, attributionControl: true, preferCanvas: true }).setView(mapView ? mapView.c : [51.2, 10.4], mapView ? mapView.z : 6);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
       layer = L.layerGroup().addTo(map);
       map.on("moveend", () => { const c = map.getCenter(); mapView = { c: [c.lat, c.lng], z: map.getZoom() }; clearTimeout(mapTimer); mapTimer = setTimeout(searchMap, 700); });
-      mapBox = null; if (mapView) searchMap(); else if (S.geo) locate();
+      mapBox = null; if (mapView) searchMap(); else locate();
     }).catch(() => setMsg("Die Karte konnte nicht geladen werden. Bist du online?"));
   }
   function locate() {
     if (!navigator.geolocation) { setMsg("Dein Gerät kann den Standort nicht teilen. Suche lieber nach einem Ort."); return; }
     setMsg("Suche deinen Standort …");
     navigator.geolocation.getCurrentPosition(p => { S.geo = true; save(); if (map) map.setView([p.coords.latitude, p.coords.longitude], 14); },
-      () => setMsg("Standort nicht freigegeben. Du kannst oben einen Ort eingeben."), { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+      err => setMsg(err && err.code === 1 ? "Standort nicht freigegeben. Gib oben einen Ort ein, oder erlaube den Standort: iPhone-Einstellungen > Datenschutz > Ortungsdienste > Safari-Websites." : "Standort gerade nicht gefunden. Gib oben einen Ort ein."), { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
   }
   async function findPlace(q) {
     setMsg("Suche „" + q + "“ …");
@@ -423,7 +437,13 @@
     if (!map) return;
     if (map.getZoom() < 12) { layer.clearLayers(); mapHits = []; listMap(); setMsg("Zoome etwas näher heran, dann zeige ich die Restaurants."); return; }
     if (mapBox && mapFor === S.mode && mapBox.contains(map.getBounds())) return drawMap(false);
-    const b = map.getBounds().pad(.4), bb = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].map(x => x.toFixed(4)).join(",");
+    const b = map.getBounds().pad(.4), tok = ++mapTok;
+    if (mapAbort) mapAbort.abort();
+    setMsg("Suche Restaurants …");
+    const local = await localPlaces(b);
+    if (tok !== mapTok || !map) return;
+    if (local) { mapAll = local; mapBox = b; mapFor = S.mode; return drawMap(true); }
+    const bb = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].map(x => x.toFixed(4)).join(",");
     const am = '["amenity"~"^(restaurant|cafe|fast_food|ice_cream|bar|pub|biergarten)$"]';
     const q = `[out:json][timeout:20];(nwr["diet:vegan"~"^(yes|only)$"]${am}(${bb});${S.mode === "veggie" ? `nwr["diet:vegetarian"~"^(yes|only)$"]${am}(${bb});` : ""});out center 400;`;
     if (mapAbort) mapAbort.abort();
@@ -431,8 +451,14 @@
     setMsg("Suche Restaurants …");
     let data = null;
     for (const u of OVERPASS) {
-      try { const r = await fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ctl.signal }); if (r.ok) { data = await r.json(); break; } }
-      catch (e) { if (e.name === "AbortError") return; }
+      /* jeder Server bekommt 12 Sekunden, dann der nächste */
+      const one = new AbortController(), stop = () => one.abort(), tm = setTimeout(stop, 12000);
+      ctl.signal.addEventListener("abort", stop);
+      try { const r = await fetch(u, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: one.signal }); if (r.ok) { data = await r.json(); } }
+      catch (e) {}
+      clearTimeout(tm); ctl.signal.removeEventListener("abort", stop);
+      if (ctl.signal.aborted) return;
+      if (data) break;
     }
     if (ctl !== mapAbort || !map) return;
     if (!data) { setMsg("Die Restaurant-Daten sind gerade nicht erreichbar. Versuch es gleich noch einmal."); return; }
@@ -445,6 +471,20 @@
     }).filter(h => h.lat != null && h.lon != null);
     mapBox = b; mapFor = S.mode;
     drawMap(true);
+  }
+  /* Deutschland, Österreich, Schweiz: Orte liegen als Kacheln in der App (wöchentlich aus OpenStreetMap) */
+  let placeIdx, mapTok = 0;
+  const cellCache = {};
+  const cellRows = k => cellCache[k] || (cellCache[k] = fetch("data/places/" + k + ".json").then(r => r.ok ? r.json() : []).catch(() => { delete cellCache[k]; return []; }));
+  async function localPlaces(b) {
+    const c = b.getCenter();
+    if (c.lat < 45.5 || c.lat > 55.3 || c.lng < 5.5 || c.lng > 17.5) return null;
+    if (placeIdx === undefined) { try { const r = await fetch("data/places/index.json", { cache: "no-cache" }); placeIdx = r.ok ? await r.json() : null; } catch (e) { placeIdx = undefined; return null; } }
+    if (!placeIdx || !placeIdx.cells) return null;
+    const have = new Set(placeIdx.cells), keys = [];
+    for (let la = Math.floor(b.getSouth()); la <= Math.floor(b.getNorth()); la++) for (let lo = Math.floor(b.getWest()); lo <= Math.floor(b.getEast()); lo++) if (have.has(la + "_" + lo)) keys.push(la + "_" + lo);
+    const rows = (await Promise.all(keys.map(cellRows))).flat();
+    return rows.filter(r => S.mode === "veggie" || r[2] !== "v").map(r => ({ id: r[0] + "," + r[1], n: r[3] || r[4] || "Ohne Namen", k: r[4] || "", lvl: r[2] === "o" ? "only" : r[2] === "y" ? "yes" : "veg", lat: r[0], lon: r[1], a: r[5] || "", web: r[6] || "" }));
   }
   function drawMap(markers) {
     const c = map.getCenter(), view = map.getBounds();
@@ -576,6 +616,7 @@
     on("becomeBin", () => { S.path = "bin"; S.since = S.since || S.start; save(); render(); toast("Willkommen auf deinem neuen Weg!"); });
     on("moreStart", () => { S.start = today(); S.done = {}; save(); render(); });
     on("replay", () => onboarding("story", true));
+    on("hardReload2", hardReload);
     on("bkSave", backupSave);
     on("bkCopy", backupCopy);
     on("bkLoad", () => $("#bkFile").click());
