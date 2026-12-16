@@ -418,30 +418,48 @@
       <button class="btn" type="button" data-close>Schließen</button>`);
   }
 
-  /* ---------- Musik für den Einstieg (Web Audio, selbst komponiert) ---------- */
+  /* ---------- Musik für den Einstieg (Web Audio, selbst komponiert) ----------
+     Traurig: d-Moll, Klavier mit Melodie über einer Streicherfläche, leiser Herzschlag.
+     Hoffnung: F-Dur, heller und etwas schneller. */
   const Music = (() => {
-    let ctx = null, master = null, echo = null, timer = 0, bar = 0, next = 0, mood = "sad", on = false;
-    const P = { sad: { bpm: 56, ch: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]] },      // a-Moll, F, C, G
-                hope: { bpm: 74, ch: [[48, 52, 55], [55, 59, 62], [57, 60, 64], [53, 57, 60]] } };  // C, G, a-Moll, F
+    let ctx = null, master = null, rev = null, timer = 0, bar = 0, next = 0, mood = "sad", on = false;
+    const P = {
+      sad: { bpm: 60, ch: [[50, 53, 57], [46, 50, 53], [53, 57, 60], [48, 52, 55]],
+        mel: [[[0, 74, 1], [1, 72, 1], [2, 69, 2]], [[0, 70, 1.5], [1.5, 69, .5], [2, 65, 2]], [[0, 72, 1], [1, 69, 1], [2, 65, 2]], [[0, 67, 1], [1, 64, 1], [2, 67, 1], [3, 69, 1]]] },
+      hope: { bpm: 72, ch: [[53, 57, 60], [48, 52, 55], [50, 53, 57], [46, 50, 53]],
+        mel: [[[0, 72, 1], [1, 74, 1], [2, 77, 2]], [[0, 76, 1.5], [1.5, 74, .5], [2, 72, 2]], [[0, 74, 1], [1, 77, 1], [2, 81, 2]], [[0, 79, 1], [1, 77, 1], [2, 76, 1], [3, 72, 1]]] }
+    };
     const hz = m => 440 * 2 ** ((m - 69) / 12);
     function init() {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
-      echo = ctx.createDelay(); echo.delayTime.value = .42;
-      const fb = ctx.createGain(); fb.gain.value = .38; const lp = ctx.createBiquadFilter(); lp.frequency.value = 1800;
-      echo.connect(fb); fb.connect(echo); echo.connect(lp); lp.connect(master);
+      rev = ctx.createDelay(); rev.delayTime.value = .31;
+      const fb = ctx.createGain(), lp = ctx.createBiquadFilter(); fb.gain.value = .42; lp.frequency.value = 1500;
+      rev.connect(lp); lp.connect(fb); fb.connect(rev); lp.connect(master);
     }
-    function note(m, t, dur, vol, type) {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = type || "triangle"; o.frequency.value = hz(m);
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .04); g.gain.exponentialRampToValueAtTime(.0005, t + dur);
-      o.connect(g); g.connect(master); g.connect(echo); o.start(t); o.stop(t + dur + .1);
+    function env(g, t, a, peak, dur) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0004, t + dur); }
+    function piano(m, t, vol, dur) {
+      const out = ctx.createGain(); env(out, t, .006, vol, dur || 2.8); out.connect(master); out.connect(rev);
+      [[1, 1], [2, .35], [3, .12], [4, .05]].forEach(([h, v]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = hz(m) * h; g.gain.value = v; o.connect(g); g.connect(out); o.start(t); o.stop(t + (dur || 2.8) + .1); });
+    }
+    function pad(ch, t, dur, vol) {
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 700; const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + dur * .4); g.gain.linearRampToValueAtTime(0, t + dur + .3);
+      lp.connect(g); g.connect(master); g.connect(rev);
+      ch.forEach(m => [-6, 6].forEach(det => { const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.value = hz(m); o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + dur + .4); }));
+    }
+    function beat(t, vol) {
+      [[0, 1], [.28, .7]].forEach(([dt, v]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine";
+        o.frequency.setValueAtTime(70, t + dt); o.frequency.exponentialRampToValueAtTime(38, t + dt + .18);
+        g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(vol * v, t + dt + .01); g.gain.exponentialRampToValueAtTime(.0004, t + dt + .25);
+        o.connect(g); g.connect(master); o.start(t + dt); o.stop(t + dt + .3); });
     }
     function playBar(t) {
-      const p = P[mood], c = p.ch[bar % 4], b = 60 / p.bpm;
-      note(c[0] - 12, t, b * 4.2, .2, "sine");
-      [0, 1, 2, 1].forEach((k, i) => note(c[k] + 12, t + i * b, b * 2.4, .11));
-      if (mood === "hope") [0, 2].forEach(i => note(c[(i / 2 + bar) % 3] + 24, t + i * b + b / 2, b * 1.5, .045));
+      const p = P[mood], i = bar % 4, c = p.ch[i], b = 60 / p.bpm;
+      pad(c.map(m => m - 12), t, b * 4, mood === "sad" ? .028 : .022);
+      [0, 1, 2, 1, 0, 1, 2, 1].forEach((k, j) => piano(c[k] - 12 + (j > 3 && k === 0 ? 12 : 0), t + j * b / 2, .07, 2.2));
+      if (bar >= 4 || mood === "hope") p.mel[i].forEach(([o, m, l]) => piano(m, t + o * b, .15, Math.max(1.6, l * b * 1.6)));
+      if (mood === "sad") { beat(t, .5); beat(t + 2 * b, .35); }
       bar++; return b * 4;
     }
     function tick() { while (next < ctx.currentTime + 1.2) next += playBar(next); }
@@ -451,13 +469,13 @@
         try {
           if (!ctx) init();
           if (ctx.resume) ctx.resume();
-          if (m) mood = m;
+          if (m && m !== mood) { mood = m; bar = 0; }
           on = true; const t = ctx.currentTime;
-          master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(.85, t + 2);
+          master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(.9, t + 2.5);
           if (!timer) { next = t + .1; timer = setInterval(tick, 250); tick(); }
         } catch (e) { on = false; }
       },
-      mood(m) { mood = m; },
+      mood(m) { if (m !== mood) { mood = m; bar = 0; } },
       stop() {
         on = false; if (!ctx) return;
         const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(0, t + 2.5);
@@ -471,6 +489,7 @@
     const cow = (x, y, s, o) => `<g transform="translate(${x} ${y}) scale(${s})" opacity="${o == null ? 1 : o}">${D.ART.kuh.svg()}</g>`;
     const hearts = (x, y) => `<g fill="#ff7a59">${[0, 1, 2].map(i => `<text class="heart" x="${x + i * 18 - 18}" y="${y}" font-size="18" text-anchor="middle" style="animation-delay:${.4 + i * .5}s;animation-iteration-count:infinite">♥</text>`).join("")}</g>`;
     const bars = x => `<g stroke="#4a3220" stroke-width="7" stroke-linecap="round">${[0, 1, 2, 3, 4].map(i => `<path d="M${x + i * 22} 200v150"/>`).join("")}<path d="M${x - 6} 210h100M${x - 6} 340h100"/></g>`;
+    if (k.startsWith("p-")) return pigSvg(k);
     const dark = { birth: 0, close: 0, apart: .15, call: .3, boy: .4, again: .5, end: .72 }[k];
     let fig = "";
     if (k === "birth") fig = cow(230, 340, 2.9) + cow(450, 345, 1.6) + hearts(350, 150);
@@ -485,6 +504,30 @@
       <rect x="470" y="50" width="110" height="80" rx="6" fill="#1d2c4f"/><circle cx="545" cy="80" r="16" fill="#f4f1e6"/><path d="M525 50v80M470 90h110" stroke="#634429" stroke-width="5"/>
       <rect y="330" width="640" height="70" fill="#d9b45a"/>${[40, 120, 210, 300, 390, 480, 570].map(x => `<path d="M${x} 352l18-8M${x + 20} 366l14 6M${x - 10} 378l20-4" stroke="#b8923e" stroke-width="3" stroke-linecap="round"/>`).join("")}
       <ellipse cx="320" cy="345" rx="260" ry="14" fill="#000" opacity=".1"/>
+      ${fig}
+      <rect width="640" height="400" fill="#000" opacity="${dark}"/>
+    </svg>`;
+  }
+
+  function pigSvg(k) {
+    const pig = (x, y, s, c, o) => `<g transform="translate(${x} ${y}) scale(${s})" opacity="${o == null ? 1 : o}">${D.ART.schwein.svg(c || "#f7a8b4")}</g>`;
+    const crate = (x, w) => `<g fill="none" stroke="#b9c0c7" stroke-width="5" stroke-linecap="round"><rect x="${x}" y="200" width="${w}" height="148" rx="4"/>${[1, 2, 3, 4, 5, 6].map(i => `<path d="M${x + i * w / 7} 200v148"/>`).join("")}<path d="M${x} 270h${w}"/></g>`;
+    const heart = (x, y) => `<text class="heart" x="${x}" y="${y}" font-size="22" text-anchor="middle" fill="#ff7a59" style="animation-iteration-count:infinite">♥</text>`;
+    const dark = { "p-born": .05, "p-crate": .15, "p-apart": .25, "p-crowd": .35, "p-dream": .3, "p-end": .72 }[k];
+    let fig = "";
+    if (k === "p-born") fig = crate(110, 260) + pig(230, 340, 3) + [0, 1, 2, 3].map(i => pig(420 + i * 62, 356 + (i % 2) * 8, 1.35, i === 1 ? "#ffb9c6" : "#f2a0ae")).join("") + heart(486, 290);
+    else if (k === "p-crate") fig = pig(300, 345, 3.6) + crate(180, 250);
+    else if (k === "p-apart") fig = pig(220, 340, 3) + crate(110, 250) + `<g stroke="#b9c0c7" stroke-width="6">${[0, 1, 2, 3].map(i => `<path d="M${400 + i * 20} 220v130"/>`).join("")}</g>` + pig(540, 350, 1.2, "#ffb9c6");
+    else if (k === "p-crowd") fig = [[90, 330], [180, 340], [270, 328], [360, 342], [450, 330], [540, 344], [140, 365], [240, 372], [340, 368], [440, 374], [530, 370]].map(([x, y], i) => pig(x, y, 1.5, i === 8 ? "#ffb9c6" : i % 3 ? "#e9a3ae" : "#d7949f")).join("");
+    else if (k === "p-dream") fig = pig(260, 352, 2.2, "#ffb9c6") + `<g><circle cx="350" cy="238" r="7" fill="#fff" opacity=".85"/><circle cx="378" cy="208" r="11" fill="#fff" opacity=".85"/>
+      <ellipse cx="470" cy="140" rx="110" ry="78" fill="#fff" opacity=".92"/><clipPath id="drm"><ellipse cx="470" cy="140" rx="100" ry="68"/></clipPath>
+      <g clip-path="url(#drm)"><rect x="360" y="60" width="220" height="160" fill="#9fd8f0"/><circle cx="520" cy="100" r="22" fill="#ffc94a"/><path d="M360 170q60-30 110-6t110-6v60H360z" fill="#7cbf55"/><ellipse cx="430" cy="184" rx="30" ry="8" fill="#8a5a3b" opacity=".7"/>${pig(440, 182, .7, "#ffb9c6")}</g></g>`;
+    else fig = `<ellipse cx="320" cy="352" rx="120" ry="12" fill="#000" opacity=".2"/>`;
+    return `<svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="640" height="400" fill="#8a9096"/>${[0, 1, 2, 3, 4, 5].map(i => `<path d="M${i * 120 - 20} 0v320" stroke="#7d8389" stroke-width="3"/>`).join("")}
+      <rect x="60" y="40" width="160" height="34" rx="4" fill="#c9ced3" opacity=".6"/><rect x="420" y="40" width="160" height="34" rx="4" fill="#c9ced3" opacity=".6"/>
+      ${k === "p-born" || k === "p-crate" ? `<circle cx="500" cy="120" r="60" fill="#ff9a5a" opacity=".18"/><path d="M500 0v80" stroke="#5b5f63" stroke-width="4"/><path d="M482 80h36l-8 18h-20z" fill="#5b5f63"/>` : ""}
+      <rect y="320" width="640" height="80" fill="#5b5f63"/>${Array.from({ length: 22 }, (_, i) => `<path d="M${i * 30} 320v80" stroke="#43464a" stroke-width="5"/>`).join("")}
       ${fig}
       <rect width="640" height="400" fill="#000" opacity="${dark}"/>
     </svg>`;
@@ -517,13 +560,23 @@
   function onboarding(step, replay) {
     if (replay) ob.replay = true;
     $("#nav").hidden = true;
-    document.body.classList.toggle("dark-intro", step === "story" || step === "tale" || step === "facts");
+    document.body.classList.toggle("dark-intro", ["story", "gate", "tale", "facts"].includes(step));
     const V = $("#view"), go = s => () => onboarding(s);
     window.scrollTo(0, 0);
     if (step === "story") {
+      V.innerHTML = `<div class="story opener">
+        <svg class="pulse" viewBox="0 0 320 120" aria-hidden="true"><path class="ekg" d="M0 60h90l12-22 14 48 14-70 14 64 10-20h166" fill="none" stroke="#ff7a59" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <g class="beat"><path d="M160 104s-34-20-34-42a18 18 0 0 1 34-8 18 18 0 0 1 34 8c0 22-34 42-34 42z" fill="#ff7a59"/></g></svg>
+        <p class="line" style="animation-delay:1.2s">Jedes Tier hat ein Herz.</p>
+        <p class="line" style="animation-delay:3s">Es schlägt genau wie deins.</p>
+        <p class="line" style="animation-delay:4.8s">Es spürt Angst und Freude, es sucht Nähe und will leben.</p>
+        <div class="line brand" style="animation-delay:6.8s"><b>Hayven</b><span>dein Lebenshof</span></div>
+        <button class="btn line light" style="animation-delay:7.8s" id="begin" type="button">Beginnen</button></div>`;
+      $("#begin").onclick = go("gate");
+    } else if (step === "gate") {
       V.innerHTML = `<div class="story gate">
-        <p class="line" style="animation-delay:.2s">Bevor dein Hof entsteht, möchten wir dir von Rosa erzählen.</p>
-        <p class="line muted-l" style="animation-delay:1s">Ihre Geschichte ist traurig, aber nicht blutig. Sie dauert etwa eine Minute.</p>
+        <p class="line" style="animation-delay:.2s">Bevor dein Hof entsteht, möchten wir dir von Rosa und Fanny erzählen.</p>
+        <p class="line muted-l" style="animation-delay:1s">Ihre Geschichten sind traurig, aber nicht blutig. Sie dauern etwa zwei Minuten.</p>
         <button class="btn line light" style="animation-delay:1.8s" id="withSound" type="button">Mit Musik erleben</button>
         <button class="btn line ghost-l" style="animation-delay:2s" id="noSound" type="button">Ohne Ton</button>
         <button class="linkbtn skip line" style="animation-delay:2.2s" id="skip" type="button">Geschichte überspringen</button></div>`;
@@ -560,7 +613,7 @@
     } else if (step === "rise") {
       const W = [["huhn", 200, 310, 1.15], ["schwein", 300, 326, 1.15], ["ente", 130, 300, 1], ["kuh", 470, 300, 1.05], ["kuh", 545, 318, .6]];
       V.innerHTML = `<div class="intro"><div class="scene intro-scene sr" id="sr">${sunrise(W)}</div>
-        <p class="eyebrow">Willkommen bei Hayven</p><p class="rosa">Auf einem Lebenshof dürfen Rosa und Lumi zusammenbleiben und alt werden.</p><h1>So viele Tiere kannst du verschonen</h1>
+        <p class="eyebrow">Willkommen bei Hayven</p><p class="rosa">Auf einem Lebenshof dürfen Rosa, Lumi und Fanny in Ruhe alt werden.</p><h1>So viele Tiere kannst du verschonen</h1>
         <div class="seg" role="tablist">${[["vegan", "Vegan"], ["veggie", "Vegetarisch"]].map(([k, n]) => `<button type="button" id="rm-${k}" data-rm="${k}" aria-selected="${S.mode === k}">${n}</button>`).join("")}</div>
         <div class="count"><b id="cnt">0</b><span>Tiere im Jahr</span></div>
         <div class="mini"><div><b id="cw">${num(yearOf() / 52)}</b><span>Tiere pro Woche</span></div><div><b id="cd">${num(yearOf() / 365)}</b><span>Tiere pro Tag</span></div>
@@ -636,6 +689,6 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden && S.setup && !$("#modal").innerHTML) render(); });
   if ("serviceWorker" in navigator && location.protocol === "https:") { try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {} }
 
-  window.HAYVEN = { get S() { return S; }, render, closeDay, newAnimal, applySince, storyOf, chOpen, today };
+  window.HAYVEN = { get S() { return S; }, Music, render, closeDay, newAnimal, applySince, storyOf, chOpen, today };
   render();
 })();

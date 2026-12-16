@@ -290,12 +290,18 @@
     ["call", "Rosa ruft nach ihrem Kind. Oft tagelang."],
     ["boy", "Lumi ist ein Junge. Er wird nie Milch geben. Nach wenigen Monaten wird er geschlachtet."],
     ["again", "Rosa wird jedes Jahr wieder trächtig, damit die Milch weiter fließt. Jedes Mal verliert sie ihr Kalb."],
-    ["end", "Mit etwa fünf Jahren gibt sie weniger Milch. Dann wird auch Rosa geschlachtet. Kühe könnten 20 Jahre alt werden."]
+    ["end", "Mit etwa fünf Jahren gibt sie weniger Milch. Dann wird auch Rosa geschlachtet. Kühe könnten 20 Jahre alt werden."],
+    ["p-born", "Rosa ist nicht allein. Das ist Fanny. Sie kommt mit vielen Geschwistern zur Welt."],
+    ["p-crate", "Ihre Mutter liegt in einem engen Metallkäfig, dem Kastenstand. Umdrehen kann sie sich dort nicht."],
+    ["p-apart", "Nach drei bis vier Wochen wird Fanny von ihrer Mutter getrennt."],
+    ["p-crowd", "Danach lebt sie mit vielen anderen Schweinen auf hartem Spaltenboden. Draußen war sie nie."],
+    ["p-dream", "Schweine sind klug und neugierig, sie spielen gern und wälzen sich in der Sonne. Für Fanny gibt es das nicht."],
+    ["p-end", "Mit etwa sechs Monaten wird Fanny geschlachtet. Schweine könnten 15 Jahre alt werden."]
   ];
   /* Danach: Fakten. [große Zahl, Text] Übliche Werte in Deutschland, Lebenserwartung wie auf Lebenshöfen, weltweit nach FAO */
   const FACTS = [
     ["5 Wochen", "So kurz lebt ein Masthuhn. Hühner können bis zu 8 Jahre alt werden."],
-    ["6 Monate", "So kurz lebt ein Mastschwein. Schweine können 15 Jahre alt werden."],
+    ["über 1 Billion", "Fische werden geschätzt jedes Jahr gefangen oder gezüchtet. Auch sie empfinden Schmerz."],
     ["über 200 Millionen", "Landtiere werden weltweit geschlachtet, an jedem einzelnen Tag. Dazu kommen Milliarden Fische."]
   ];
   window.HAYVEN_DATA = { TALE, FACTS, ENV, WHY, START, DYK, SOON, SOON_SRC, WORLD, SAVED, PER_DAY, ART, NAMES, TRAITS, STORY, CH_AT, CH_T, HARD, KNOW, SWAPS, RECIPES, COMFORT };
