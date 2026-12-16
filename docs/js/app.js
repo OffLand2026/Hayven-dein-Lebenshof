@@ -130,8 +130,21 @@
     $("#nav").hidden = false;
     document.body.classList.remove("dark-intro");
     $$("#nav [data-tab]").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
-    $("#view").innerHTML = tab === "hof" ? viewHof() : tab === "tiere" ? viewTiere() : tab === "wissen" ? viewWissen() : tab === "rechner" ? `<header class="top"><h1>Rechner</h1></header>${calc()}` : tab === "alltag" ? viewAlltag() : viewMehr();
-    bind();
+    try {
+      $("#view").innerHTML = tab === "hof" ? viewHof() : tab === "tiere" ? viewTiere() : tab === "wissen" ? viewWissen() : tab === "rechner" ? `<header class="top"><h1>Rechner</h1></header>${calc()}` : tab === "alltag" ? viewAlltag() : viewMehr();
+      bind();
+    } catch (e) { broken(e); }
+  }
+  /* Passt etwas nicht zusammen (meist halb geladenes Update), alles frisch laden. Dein Hof bleibt dabei erhalten. */
+  function broken(e) {
+    $("#view").innerHTML = `<header class="top"><h1>Kurz neu laden</h1></header><div class="card"><p>Hayven hat gerade ein Update bekommen und ist noch nicht ganz fertig geladen. Deine Tiere und Daten bleiben erhalten.</p>
+      <button class="btn" type="button" id="hardReload">Jetzt neu laden</button><p class="muted small">${esc(e && e.message || "")}</p></div>`;
+    $("#hardReload").onclick = hardReload;
+  }
+  async function hardReload() {
+    try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (e) {}
+    try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.update(); } catch (e) {}
+    location.reload();
   }
 
   const ANS = { vegan: ["Vegan", "ok"], veggie: ["Vegetarisch, aber nicht vegan", "mid"], nein: ["Nicht vegetarisch", "no"], oft: ["Kommt auf die Sorte an", "mid"] };
@@ -294,6 +307,7 @@
     <div class="card"><h3>Dein Warum</h3><form id="whyF" class="stepf"><textarea id="whyIn" rows="2" maxlength="200" aria-label="Dein Warum" placeholder="Ich mache das, weil …">${esc(S.why)}</textarea><button class="btn small" type="submit">Speichern</button></form><p class="muted small">Erscheint auf deinem Hof und erinnert dich an schweren Tagen.</p></div>
     <div class="card"><h3>Name deines Hofs</h3><form id="farmF" class="inline"><input id="farmName" maxlength="24" value="${esc(S.farm)}" aria-label="Name deines Hofs"><button class="btn small" type="submit">Speichern</button></form></div>
     ${backupCard()}
+    <div class="card"><h3>App neu laden</h3><p class="muted">Hilft, wenn nach einem Update etwas nicht richtig angezeigt wird. Dein Hof bleibt erhalten.</p><button class="btn ghost" type="button" id="hardReload2">Neu laden</button></div>
     <div class="card"><h3>Einstieg noch einmal ansehen</h3><button class="btn ghost" type="button" id="replay">Einstieg abspielen</button></div>
     <div class="card"><h3>Testmodus</h3><p class="muted">Mehrere Tage hintereinander eintragen, um Einzüge und Kapitel auszuprobieren.</p>
       <label class="toggle"><input type="checkbox" id="testT" ${S.test ? "checked" : ""}> Testmodus an</label></div>
@@ -576,6 +590,7 @@
     on("becomeBin", () => { S.path = "bin"; S.since = S.since || S.start; save(); render(); toast("Willkommen auf deinem neuen Weg!"); });
     on("moreStart", () => { S.start = today(); S.done = {}; save(); render(); });
     on("replay", () => onboarding("story", true));
+    on("hardReload2", hardReload);
     on("bkSave", backupSave);
     on("bkCopy", backupCopy);
     on("bkLoad", () => $("#bkFile").click());
