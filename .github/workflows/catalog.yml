@@ -1,0 +1,39 @@
+name: Produkte und Preise aktualisieren
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "43 2 3 * *"
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: catalog-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preise aus Open Prices holen
+        run: python tools/catalog/fetch_prices.py
+      - name: Katalog bauen
+        run: python tools/catalog/build_catalog.py
+      - name: Speichern, wenn sich etwas geändert hat
+        run: |
+          git add docs/data/catalog.json
+          if git diff --cached --quiet; then echo "Keine Änderung"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Produkte und Preise aus Open Prices aktualisiert"
+          git push origin HEAD:${GITHUB_REF_NAME}
+      - name: Seite neu bauen
+        if: github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
