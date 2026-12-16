@@ -1,0 +1,40 @@
+name: Restaurants aktualisieren
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+  push:
+    branches: ["claude/**"]
+    paths: ["tools/build_places.py", ".github/workflows/places.yml"]
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: places-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Orte aus OpenStreetMap holen
+        run: python tools/build_places.py
+      - name: Speichern, wenn sich etwas geändert hat
+        run: |
+          git add docs/data/places
+          if git diff --cached --quiet; then echo "Keine Änderung"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Restaurants aus OpenStreetMap aktualisiert"
+          git push origin HEAD:${GITHUB_REF_NAME}
+      - name: Seite neu bauen
+        if: github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
