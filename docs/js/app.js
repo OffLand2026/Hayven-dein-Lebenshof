@@ -24,7 +24,7 @@
 
   /* ---------- Zustand ---------- */
   const fresh = () => ({ v: 2, setup: false, path: "bin", mode: "vegan", farm: "Mein Hof", since: null, pre: 0, preDays: 0, start: null,
-    days: [], prog: 0, animals: [], comfort: null, test: false, offset: 0, tasks: [], dyk: {} });
+    days: [], prog: 0, animals: [], comfort: null, test: false, offset: 0, tasks: [], notes: {}, done: {}, why: "", dykDay: null, dyk: {} });
   let S = load();
   function load() {
     try {
@@ -120,24 +120,52 @@
   }
 
   /* ---------- Ansichten ---------- */
-  let tab = "hof", kTab = "wissen", kFilter = "all";
+  let tab = "hof", kTab = "wissen", kFilter = "all", rCat = "all";
   function render() {
     if (!S.setup) return onboarding("story");
     $("#nav").hidden = false;
     document.body.classList.remove("dark-intro");
     $$("#nav [data-tab]").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
-    $("#view").innerHTML = tab === "hof" ? viewHof() : tab === "tiere" ? viewTiere() : tab === "wissen" ? viewWissen() : viewMehr();
+    $("#view").innerHTML = tab === "hof" ? viewHof() : tab === "tiere" ? viewTiere() : tab === "wissen" ? viewWissen() : tab === "rechner" ? `<header class="top"><h1>Rechner</h1></header>${calc()}` : viewMehr();
     bind();
   }
 
+  const ANS = { vegan: ["Vegan", "ok"], veggie: ["Vegetarisch, aber nicht vegan", "mid"], nein: ["Nicht vegetarisch", "no"], oft: ["Kommt auf die Sorte an", "mid"] };
+  const recipesFor = () => D.RECIPES.filter(r => r[2] === "vegan" || S.mode === "veggie");
+  function stepInput(st) {
+    const k = st[0], inp = st[4], v = S.notes[k];
+    if (!inp) { const done = !!S.done[k]; return `<button type="button" class="task" id="task" aria-pressed="${done}"><span class="box">${done ? "✓" : ""}</span><span>${esc(st[2])}</span></button>`; }
+    if (inp.t === "text") return `<form id="stepF" class="stepf"><label class="field" for="stepIn">${esc(st[2])}<textarea id="stepIn" rows="2" maxlength="200" placeholder="${esc(inp.ph)}">${esc(v || "")}</textarea></label><button class="btn small" type="submit">${v ? "Ändern" : "Speichern"}</button></form>`;
+    const opts = inp.o === "rezepte" ? recipesFor().map(r => r[0]) : inp.o, sel = Array.isArray(v) ? v : v ? [v] : [];
+    return `<p class="q">${esc(st[2])}${inp.t === "multi" ? ` <span class="muted small">(${sel.length} von ${inp.n})</span>` : ""}</p><div class="chips">${opts.map((o, i) => `<button type="button" class="chip" id="opt-${i}" data-opt="${esc(o)}" aria-pressed="${sel.includes(o)}">${esc(o)}</button>`).join("")}</div>`;
+  }
   function startCard() {
     if (S.path !== "werden") return "";
-    const L = steps(), i = Math.min(dayNo(), L.length) - 1, st = L[i], done = S.tasks.includes(i);
+    const L = steps(), i = Math.min(dayNo(), L.length) - 1, st = L[i];
+    const nDone = L.filter(x => S.done[x[0]]).length;
     if (dayNo() > L.length) return `<div class="card start"><p class="eyebrow">Dein Start ist geschafft</p><h3>${L.length} Tage liegen hinter dir</h3><p>Fühlt es sich schon nach Alltag an? Dann stell um, und Hayven zählt ab jetzt jeden Tag als ganzen ${wayWord()}en Tag.</p><button class="btn" type="button" id="becomeBin">Ich lebe jetzt ${wayWord()}</button><button class="btn ghost" type="button" id="moreStart">Noch eine Runde üben</button></div>`;
-    return `<div class="card start"><div class="row"><p class="eyebrow">Dein ${S.mode === "vegan" ? "Vegan" : "Veggie"}-Start · Tag ${i + 1} von ${L.length}</p><span class="muted small">${S.tasks.length} erledigt</span></div>
-      <div class="dots" aria-hidden="true">${L.map((_, j) => `<i class="${S.tasks.includes(j) ? "on" : j === i ? "now" : ""}"></i>`).join("")}</div>
+    return `<div class="card start"><div class="row"><p class="eyebrow">Dein ${S.mode === "vegan" ? "Vegan" : "Veggie"}-Start · Tag ${i + 1} von ${L.length}</p><span class="muted small">${nDone} erledigt</span></div>
+      <div class="dots" aria-hidden="true">${L.map((x, j) => `<i class="${S.done[x[0]] ? "on" : j === i ? "now" : ""}"></i>`).join("")}</div>
       <h3>${esc(st[0])}</h3><p>${esc(st[1])}</p>
-      <button type="button" class="task" id="task" aria-pressed="${done}"><span class="box">${done ? "✓" : ""}</span><span>${esc(st[2])}</span></button></div>`;
+      ${stepInput(st)}
+      ${S.done[st[0]] && st[4] ? `<p class="done">Erledigt, super!</p>` : ""}
+      ${nDone ? `<details class="notes"><summary>Deine Antworten bisher</summary>${L.filter(x => S.notes[x[0]]).map(x => `<p><b>${esc(x[0])}:</b> ${esc([].concat(S.notes[x[0]]).join(", "))}</p>`).join("") || "<p class=\"muted\">Noch keine Antworten.</p>"}</details>` : ""}</div>`;
+  }
+  const whyCard = () => S.why ? `<div class="card why-card"><p class="eyebrow">Dein Warum</p><p class="quote">„${esc(S.why)}“</p></div>` : "";
+
+  /* Frage des Tages aus „Wusstest du?“ */
+  function dykToday() {
+    if (S.dykDay && S.dykDay.day === today()) { const d = D.DYK.find(x => x[0] === S.dykDay.n); if (d) return d; }
+    const open = D.DYK.filter(x => !(x[0] in S.dyk)), L = open.length ? open : D.DYK;
+    const d = L[(dayNo() * 7 + S.animals.length) % L.length];
+    S.dykDay = { day: today(), n: d[0] }; save();
+    return d;
+  }
+  function dykCard() {
+    const d = dykToday(), i = D.DYK.indexOf(d), g = S.dyk[d[0]], a = ANS[d[1]];
+    return `<div class="card dyk today"><p class="eyebrow">Frage des Tages · Wusstest du?</p><h3>${esc(d[0])}: vegan, vegetarisch oder weder noch?</h3>
+      ${g === undefined ? `<div class="chips">${[["vegan", "Vegan"], ["veggie", "Vegetarisch"], ["nein", "Weder noch"]].map(([k, t]) => `<button type="button" class="chip" id="qd-${k}" data-dyk="${i}" data-g="${k}">${t}</button>`).join("")}</div>`
+        : `<p class="ans ${a[1]}"><b>${a[0]}</b>${d[1] === "oft" ? "" : g ? " · richtig!" : " · knapp daneben"}</p><p>${esc(d[2])}</p>`}</div>`;
   }
 
   function viewHof() {
@@ -153,7 +181,8 @@
       <div><b>${streak().toLocaleString("de-DE")}</b><span>in Folge</span></div>
     </div>
     <div class="env"><div><svg class="ico leaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19C5 9 11 4 20 4c0 9-5 15-15 15zM5 19l8-8" fill="#5ea53e" stroke="#2f6b2a" stroke-width="1.5"/></svg><b data-count="${envSaved("co2")}" data-f="co2">${fCO2(envSaved("co2"))}</b><span>CO₂ gespart</span></div><div><svg class="ico drip" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s7 8 7 12a7 7 0 0 1-14 0c0-4 7-12 7-12z" fill="#5fb6d6" stroke="#14465a" stroke-width="1.5"/></svg><b data-count="${envSaved("water")}" data-f="l">${fL(envSaved("water"))}</b><span>Wasser gespart</span></div></div>
-    ${c ? `<div class="card comfort">${pic(c, 56)}<p>${esc(pick(D.COMFORT).replaceAll("{n}", c.n))}</p></div>` : ""}
+    ${c ? `<div class="card comfort">${pic(c, 56)}<p>${esc(pick(D.COMFORT).replaceAll("{n}", c.n))}${S.why ? `<br><span class="muted">Und denk an dein Warum: „${esc(S.why)}“</span>` : ""}</p></div>` : ""}
+    ${whyCard()}
     ${startCard()}
     <div class="card">
       <div class="row"><h2>Nächstes Tier</h2><span class="muted">${Math.round(S.prog * 100)} %</span></div>
@@ -162,6 +191,7 @@
       ${e ? `<p class="done">Heute eingetragen: ${e.f >= 1 ? "geschafft" : e.f > 0 ? (S.path === "werden" ? Math.round(e.f * 3) + " von 3 Mahlzeiten" : "fast geschafft") : "heute nicht"}.${S.test ? "" : " Bis morgen!"}</p>` : ""}
       ${!e || S.test ? `<button class="btn" id="checkin" type="button">${e ? "Nächsten Tag eintragen (Test)" : "Abendrunde: Wie war dein Tag?"}</button>` : ""}
     </div>
+    ${dykCard()}
     ${k ? `<div class="card know"><p class="eyebrow">Wissen für heute</p><h3>${esc(k[2])}</h3><p>${esc(k[3])}</p></div>` : ""}`;
   }
   function dailyKnow() {
@@ -177,9 +207,8 @@
     <div class="grid">${L.map(a => { const o = chOpen(a); return `<button type="button" class="ani" data-ani="${a.id}" id="ani-${a.id}">${pic(a, 84)}<b>${esc(a.n)}</b><span class="muted">${esc(D.ART[a.art].n)} · ${esc(a.trait)}</span><span class="hearts" aria-label="${o} von 5 Kapiteln">${"♥".repeat(o)}${"♡".repeat(5 - o)}</span></button>`; }).join("")}</div>`;
   }
 
-  const ANS = { vegan: ["Vegan", "ok"], veggie: ["Vegetarisch, aber nicht vegan", "mid"], nein: ["Nicht vegetarisch", "no"], oft: ["Kommt auf die Sorte an", "mid"] };
   function viewWissen() {
-    const T = [["wissen", "Wissen"], ["rechner", "Rechner"], ["dyk", "Wusstest du?"], ["bald", "Bald neu"], ["ersatz", "Ersatz"], ["rezepte", "Rezepte"]];
+    const T = [["wissen", "Wissen"], ["dyk", "Wusstest du?"], ["bald", "Bald neu"], ["ersatz", "Ersatz"], ["rezepte", "Rezepte"]];
     const seg = `<div class="tabs" role="tablist">${T.map(([k, n]) => `<button type="button" role="tab" id="kt-${k}" data-kt="${k}" aria-selected="${kTab === k}">${n}</button>`).join("")}</div>`;
     let body = "";
     if (kTab === "wissen") {
@@ -187,8 +216,6 @@
       <div class="card soft"><h3>Warum ist vegan kaum mehr als vegetarisch?</h3><p>${esc(D.WHY.count)}</p><p>${esc(D.WHY.time)}</p></div>
       <div class="list">${D.KNOW.filter(k => (k[1] === "both" || k[1] === S.mode) && (kFilter === "all" || k[0] === kFilter)).map(k => `<div class="card"><p class="eyebrow">${{ tiere: "Tiere", naehr: "Nährstoffe", alltag: "Alltag" }[k[0]]}</p><h3>${esc(k[2])}</h3><p>${esc(k[3])}</p></div>`).join("")}</div>
       <p class="muted small">Die Nährstoff-Karten orientieren sich an der Deutschen Gesellschaft für Ernährung. Bei gesundheitlichen Fragen hol dir bitte ärztlichen Rat.</p>`;
-    } else if (kTab === "rechner") {
-      body = calc();
     } else if (kTab === "dyk") {
       const n = Object.keys(S.dyk).length, ok = Object.values(S.dyk).filter(Boolean).length;
       body = `<p class="muted">Bei diesen Lebensmitteln und Getränken weiß man es oft nicht. Tipp auf deine Vermutung.${n ? ` Bisher ${ok} von ${n} richtig.` : ""}</p>
@@ -203,7 +230,10 @@
     } else if (kTab === "ersatz") {
       body = `<div class="list">${D.SWAPS.filter(s => s[3] === "both" || S.mode === "vegan").map(s => `<div class="card swap"><p class="eyebrow">Statt ${esc(s[0])}</p><h3>${esc(s[1])}</h3><p class="muted">${esc(s[2])}</p></div>`).join("")}</div>`;
     } else {
-      body = `<div class="list">${D.RECIPES.filter(r => r[2] === "vegan" || S.mode === "veggie").map(r => `<details class="card recipe"><summary><span><p class="eyebrow">${r[1]} Min. · ${r[2] === "vegan" ? "vegan" : "vegetarisch"}</p><h3>${esc(r[0])}</h3></span></summary><ul>${r[3].map(i => `<li>${esc(i)}</li>`).join("")}</ul><p>${esc(r[4])}</p></details>`).join("")}</div>`;
+      const C = [["all", "Alle"], ["fr", "Frühstück"], ["ha", "Mittag & Abend"], ["sn", "Snacks"], ["su", "Süßes"]];
+      body = `<div class="chips">${C.map(([k, n]) => `<button type="button" class="chip" id="rc-${k}" data-rc="${k}" aria-pressed="${rCat === k}">${n}</button>`).join("")}</div>
+      <p class="muted small">${recipesFor().filter(r => rCat === "all" || r[5] === rCat).length} Rezepte${S.mode === "veggie" ? ", vegane und vegetarische" : ", alle vegan"}</p>
+      <div class="list">${recipesFor().filter(r => rCat === "all" || r[5] === rCat).map(r => `<details class="card recipe"><summary><span><p class="eyebrow">${r[1]} Min. · ${r[2] === "vegan" ? "vegan" : "vegetarisch"}</p><h3>${esc(r[0])}</h3></span></summary><ul>${r[3].map(i => `<li>${esc(i)}</li>`).join("")}</ul><p>${esc(r[4])}</p></details>`).join("")}</div>`;
     }
     return `<header class="top"><h1>Wissen</h1></header>${seg}${body}`;
   }
@@ -256,6 +286,7 @@
       <p class="muted">Etwa ${y} Tiere im Jahr, ${num(y / 52)} pro Woche, ${num(y / 365)} pro Tag.</p>
       <div class="seg">${[["bin", "Ich lebe schon so"], ["werden", "Ich fange gerade an"]].map(([k, n]) => `<button type="button" id="path-${k}" data-path="${k}" aria-selected="${S.path === k}">${n}</button>`).join("")}</div>
       ${S.path === "bin" ? `<form id="sinceF" class="inline end"><label class="field grow" for="sinceIn">Seit wann?<input type="date" id="sinceIn" max="${today()}" value="${S.since || today()}"></label><button class="btn small" type="submit">Speichern</button></form><p class="muted small">Ein früheres Datum holt weitere Tiere auf deinen Hof. Tiere, die schon da sind, bleiben.</p>` : ""}</div>
+    <div class="card"><h3>Dein Warum</h3><form id="whyF" class="stepf"><textarea id="whyIn" rows="2" maxlength="200" aria-label="Dein Warum" placeholder="Ich mache das, weil …">${esc(S.why)}</textarea><button class="btn small" type="submit">Speichern</button></form><p class="muted small">Erscheint auf deinem Hof und erinnert dich an schweren Tagen.</p></div>
     <div class="card"><h3>Name deines Hofs</h3><form id="farmF" class="inline"><input id="farmName" maxlength="24" value="${esc(S.farm)}" aria-label="Name deines Hofs"><button class="btn small" type="submit">Speichern</button></form></div>
     <div class="card"><h3>Einstieg noch einmal ansehen</h3><button class="btn ghost" type="button" id="replay">Einstieg abspielen</button></div>
     <div class="card"><h3>Testmodus</h3><p class="muted">Mehrere Tage hintereinander eintragen, um Einzüge und Kapitel auszuprobieren.</p>
@@ -276,10 +307,19 @@
     $$("[data-cs]").forEach(b => b.onclick = () => { cDays = +b.dataset.cs; render(); animateCounts(); });
     on("dykReset", () => { S.dyk = {}; save(); render(); });
     $$("[data-mode]").forEach(b => b.onclick = () => { S.mode = b.dataset.mode; save(); render(); toast("Weg: " + wayWord()); });
-    $$("[data-path]").forEach(b => b.onclick = () => { if (S.path === b.dataset.path) return; S.path = b.dataset.path; if (S.path === "werden") { S.start = today(); S.tasks = []; } else if (!S.since) S.since = today(); save(); render(); });
-    on("task", () => { const i = Math.min(dayNo(), steps().length) - 1; S.tasks = S.tasks.includes(i) ? S.tasks.filter(x => x !== i) : S.tasks.concat(i); save(); render(); if (S.tasks.includes(i)) toast("Super, erledigt!"); });
+    $$("[data-path]").forEach(b => b.onclick = () => { if (S.path === b.dataset.path) return; S.path = b.dataset.path; if (S.path === "werden") { S.start = today(); S.done = {}; } else if (!S.since) S.since = today(); save(); render(); });
+    const curStep = () => steps()[Math.min(dayNo(), steps().length) - 1];
+    on("task", () => { const k = curStep()[0]; S.done[k] = !S.done[k]; save(); render(); if (S.done[k]) toast("Super, erledigt!"); });
+    const stf = $("#stepF"); if (stf) stf.onsubmit = e => { e.preventDefault(); const st = curStep(), v = $("#stepIn").value.trim(); if (!v) return;
+      S.notes[st[0]] = v; S.done[st[0]] = true; if (st === D.START[0]) S.why = v; save(); render(); toast("Gespeichert"); };
+    $$("[data-opt]").forEach(b => b.onclick = () => { const st = curStep(), inp = st[4], o = b.dataset.opt;
+      if (inp.t === "pick") { S.notes[st[0]] = o; S.done[st[0]] = true; }
+      else { let v = [].concat(S.notes[st[0]] || []); v = v.includes(o) ? v.filter(x => x !== o) : v.concat(o).slice(-inp.n); S.notes[st[0]] = v; S.done[st[0]] = v.length >= inp.n; }
+      save(); const y = window.scrollY; render(); window.scrollTo(0, y); if (S.done[st[0]]) toast("Super, erledigt!"); });
+    $$("[data-rc]").forEach(b => b.onclick = () => { rCat = b.dataset.rc; render(); });
+    const wf = $("#whyF"); if (wf) wf.onsubmit = e => { e.preventDefault(); S.why = $("#whyIn").value.trim(); S.notes[D.START[0][0]] = S.why || undefined; save(); toast("Gespeichert"); };
     on("becomeBin", () => { S.path = "bin"; S.since = S.since || S.start; save(); render(); toast("Willkommen auf deinem neuen Weg!"); });
-    on("moreStart", () => { S.start = today(); S.tasks = []; save(); render(); });
+    on("moreStart", () => { S.start = today(); S.done = {}; save(); render(); });
     on("replay", () => onboarding("story", true));
     const f = $("#farmF"); if (f) f.onsubmit = e => { e.preventDefault(); const v = $("#farmName").value.trim(); if (v) { S.farm = v; save(); toast("Gespeichert"); } };
     const sf = $("#sinceF"); if (sf) sf.onsubmit = e => { e.preventDefault(); const v = $("#sinceIn").value; if (!v || v > today()) return; const made = applySince(v); save(); render(); toast(made.length ? made.length + " Tiere sind neu eingezogen" : "Gespeichert"); };
@@ -288,7 +328,7 @@
     on("resetYes", () => { S = fresh(); offset = 0; save(); tab = "hof"; render(); });
     on("resetNo", () => { $("#resetAsk").hidden = true; $("#reset").hidden = false; });
   }
-  $$("#nav [data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); if (tab === "hof" || tab === "wissen") animateCounts(); });
+  $$("#nav [data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); if (tab === "hof" || tab === "rechner") animateCounts(); });
 
   /* ---------- Blätter (Modal) ---------- */
   function sheet(html, after) {
@@ -378,6 +418,78 @@
       <button class="btn" type="button" data-close>Schließen</button>`);
   }
 
+  /* ---------- Musik für den Einstieg (Web Audio, selbst komponiert) ---------- */
+  const Music = (() => {
+    let ctx = null, master = null, echo = null, timer = 0, bar = 0, next = 0, mood = "sad", on = false;
+    const P = { sad: { bpm: 56, ch: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]] },      // a-Moll, F, C, G
+                hope: { bpm: 74, ch: [[48, 52, 55], [55, 59, 62], [57, 60, 64], [53, 57, 60]] } };  // C, G, a-Moll, F
+    const hz = m => 440 * 2 ** ((m - 69) / 12);
+    function init() {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+      echo = ctx.createDelay(); echo.delayTime.value = .42;
+      const fb = ctx.createGain(); fb.gain.value = .38; const lp = ctx.createBiquadFilter(); lp.frequency.value = 1800;
+      echo.connect(fb); fb.connect(echo); echo.connect(lp); lp.connect(master);
+    }
+    function note(m, t, dur, vol, type) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type || "triangle"; o.frequency.value = hz(m);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .04); g.gain.exponentialRampToValueAtTime(.0005, t + dur);
+      o.connect(g); g.connect(master); g.connect(echo); o.start(t); o.stop(t + dur + .1);
+    }
+    function playBar(t) {
+      const p = P[mood], c = p.ch[bar % 4], b = 60 / p.bpm;
+      note(c[0] - 12, t, b * 4.2, .2, "sine");
+      [0, 1, 2, 1].forEach((k, i) => note(c[k] + 12, t + i * b, b * 2.4, .11));
+      if (mood === "hope") [0, 2].forEach(i => note(c[(i / 2 + bar) % 3] + 24, t + i * b + b / 2, b * 1.5, .045));
+      bar++; return b * 4;
+    }
+    function tick() { while (next < ctx.currentTime + 1.2) next += playBar(next); }
+    return {
+      get on() { return on; },
+      start(m) {
+        try {
+          if (!ctx) init();
+          if (ctx.resume) ctx.resume();
+          if (m) mood = m;
+          on = true; const t = ctx.currentTime;
+          master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(.85, t + 2);
+          if (!timer) { next = t + .1; timer = setInterval(tick, 250); tick(); }
+        } catch (e) { on = false; }
+      },
+      mood(m) { mood = m; },
+      stop() {
+        on = false; if (!ctx) return;
+        const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(0, t + 2.5);
+        setTimeout(() => { if (!on) { clearInterval(timer); timer = 0; } }, 2700);
+      }
+    };
+  })();
+
+  /* ---------- Bilder zur Geschichte von Rosa und Lumi ---------- */
+  function taleSvg(k) {
+    const cow = (x, y, s, o) => `<g transform="translate(${x} ${y}) scale(${s})" opacity="${o == null ? 1 : o}">${D.ART.kuh.svg()}</g>`;
+    const hearts = (x, y) => `<g fill="#ff7a59">${[0, 1, 2].map(i => `<text class="heart" x="${x + i * 18 - 18}" y="${y}" font-size="18" text-anchor="middle" style="animation-delay:${.4 + i * .5}s;animation-iteration-count:infinite">♥</text>`).join("")}</g>`;
+    const bars = x => `<g stroke="#4a3220" stroke-width="7" stroke-linecap="round">${[0, 1, 2, 3, 4].map(i => `<path d="M${x + i * 22} 200v150"/>`).join("")}<path d="M${x - 6} 210h100M${x - 6} 340h100"/></g>`;
+    const dark = { birth: 0, close: 0, apart: .15, call: .3, boy: .4, again: .5, end: .72 }[k];
+    let fig = "";
+    if (k === "birth") fig = cow(230, 340, 2.9) + cow(450, 345, 1.6) + hearts(350, 150);
+    else if (k === "close") fig = cow(250, 340, 2.9) + cow(370, 352, 1.6) + hearts(320, 140);
+    else if (k === "apart") fig = cow(170, 340, 2.9) + bars(360) + cow(530, 348, 1.6);
+    else if (k === "call") fig = cow(200, 340, 2.9) + `<g fill="none" stroke="#f4f1e6" stroke-width="4" stroke-linecap="round">${[0, 1, 2].map(i => `<path class="callw" style="animation-delay:${i * .45}s" d="M${340 + i * 26} ${190 - i * 14}q${18 + i * 6} ${26 + i * 10} 0 ${52 + i * 26}"/>`).join("")}</g>` + bars(440);
+    else if (k === "boy") fig = bars(230) + cow(420, 350, 1.7) + `<rect x="300" y="352" width="220" height="10" fill="#4a3220"/>`;
+    else if (k === "again") fig = cow(170, 340, 2.9) + [0, 1, 2].map(i => cow(380 + i * 95, 350, 1.4, .55 - i * .17)).join("");
+    else fig = `<ellipse cx="320" cy="350" rx="120" ry="12" fill="#000" opacity=".15"/>`;
+    return `<svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="640" height="400" fill="#7a5638"/>${[0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M0 ${30 + i * 42}h640" stroke="#634429" stroke-width="3"/>`).join("")}
+      <rect x="470" y="50" width="110" height="80" rx="6" fill="#1d2c4f"/><circle cx="545" cy="80" r="16" fill="#f4f1e6"/><path d="M525 50v80M470 90h110" stroke="#634429" stroke-width="5"/>
+      <rect y="330" width="640" height="70" fill="#d9b45a"/>${[40, 120, 210, 300, 390, 480, 570].map(x => `<path d="M${x} 352l18-8M${x + 20} 366l14 6M${x - 10} 378l20-4" stroke="#b8923e" stroke-width="3" stroke-linecap="round"/>`).join("")}
+      <ellipse cx="320" cy="345" rx="260" ry="14" fill="#000" opacity=".1"/>
+      ${fig}
+      <rect width="640" height="400" fill="#000" opacity="${dark}"/>
+    </svg>`;
+  }
+
   /* ---------- Einstieg ---------- */
   const ob = { path: "bin", since: null, replay: false };
   function countUp(el, to, ms, f) {
@@ -405,21 +517,50 @@
   function onboarding(step, replay) {
     if (replay) ob.replay = true;
     $("#nav").hidden = true;
-    document.body.classList.toggle("dark-intro", step === "story");
+    document.body.classList.toggle("dark-intro", step === "story" || step === "tale" || step === "facts");
     const V = $("#view"), go = s => () => onboarding(s);
     window.scrollTo(0, 0);
     if (step === "story") {
-      V.innerHTML = `<div class="story">
-        ${D.WORLD.map(([n, t], i) => `<p class="line" style="animation-delay:${.4 + i * 2.2}s"><b>${n}</b> ${t}</p>`).join("")}
-        <p class="line" style="animation-delay:4.8s">Hinter jeder Zahl steht ein Lebewesen, das Angst und Freude kennt, spielt und Freundschaften schließt.</p>
-        <p class="line big" style="animation-delay:7s">Du kannst jedes Jahr über hundert von ihnen verschonen.</p>
-        <button class="btn line light" style="animation-delay:8.4s" id="st1" type="button">Zeig mir wie</button>
-        <button class="linkbtn skip" id="skip" type="button">Überspringen</button></div>`;
-      $("#st1").onclick = go("rise"); $("#skip").onclick = go("rise");
+      V.innerHTML = `<div class="story gate">
+        <p class="line" style="animation-delay:.2s">Bevor dein Hof entsteht, möchten wir dir von Rosa erzählen.</p>
+        <p class="line muted-l" style="animation-delay:1s">Ihre Geschichte ist traurig, aber nicht blutig. Sie dauert etwa eine Minute.</p>
+        <button class="btn line light" style="animation-delay:1.8s" id="withSound" type="button">Mit Musik erleben</button>
+        <button class="btn line ghost-l" style="animation-delay:2s" id="noSound" type="button">Ohne Ton</button>
+        <button class="linkbtn skip line" style="animation-delay:2.2s" id="skip" type="button">Geschichte überspringen</button></div>`;
+      $("#withSound").onclick = () => { Music.start("sad"); onboarding("tale"); };
+      $("#noSound").onclick = go("tale");
+      $("#skip").onclick = () => onboarding("rise");
+    } else if (step === "tale") {
+      let i = 0, timer = 0;
+      const show = () => {
+        clearTimeout(timer);
+        if (i >= D.TALE.length) return onboarding("facts");
+        const [k, t] = D.TALE[i];
+        V.innerHTML = `<div class="tale">
+          <div class="bars" aria-hidden="true">${D.TALE.map((_, j) => `<i class="${j < i ? "full" : j === i ? "run" : ""}"></i>`).join("")}</div>
+          <div class="tale-top"><button type="button" class="linkbtn" id="snd">${Music.on ? "Ton aus" : "Ton an"}</button><button type="button" class="linkbtn" id="skip">Überspringen</button></div>
+          <div class="scene tale-scene" id="taleImg">${taleSvg(k)}</div>
+          <p class="tale-text" aria-live="polite">${esc(t)}</p>
+          <button class="btn light" type="button" id="tnext">Weiter</button></div>`;
+        $("#tnext").onclick = $("#taleImg").onclick = () => { i++; show(); };
+        $("#skip").onclick = () => { clearTimeout(timer); onboarding("facts"); };
+        $("#snd").onclick = () => { if (Music.on) Music.stop(); else Music.start("sad"); $("#snd").textContent = Music.on ? "Ton aus" : "Ton an"; };
+        timer = setTimeout(() => { if ($("#taleImg")) { i++; show(); } }, reduce() ? 60000 : 7000);
+      };
+      document.body.classList.add("dark-intro");
+      show();
+    } else if (step === "facts") {
+      V.innerHTML = `<div class="story facts">
+        ${D.FACTS.map(([n, t], i) => `<p class="line" style="animation-delay:${.3 + i * 2.6}s"><b>${n}</b> ${t}</p>`).join("")}
+        <p class="line big" style="animation-delay:${.3 + D.FACTS.length * 2.6}s">Aber es gibt einen anderen Weg.</p>
+        <button class="btn line light" style="animation-delay:${1.3 + D.FACTS.length * 2.6}s" id="st1" type="button">Zeig mir wie</button>
+        <p class="line src" style="animation-delay:${1.5 + D.FACTS.length * 2.6}s">Übliche Werte in Deutschland. Lebenserwartung wie auf Lebenshöfen. Weltweit: FAO, etwa 80 Milliarden Landtiere im Jahr.</p></div>`;
+      document.body.classList.add("dark-intro");
+      $("#st1").onclick = () => { if (Music.on) Music.mood("hope"); onboarding("rise"); };
     } else if (step === "rise") {
-      const W = [["huhn", 210, 310, 1.2], ["schwein", 310, 326, 1.2], ["ente", 140, 300, 1.05], ["huhn", 390, 306, 1.1, "#d9893f"], ["kuh", 480, 296, 1.05]];
+      const W = [["huhn", 200, 310, 1.15], ["schwein", 300, 326, 1.15], ["ente", 130, 300, 1], ["kuh", 470, 300, 1.05], ["kuh", 545, 318, .6]];
       V.innerHTML = `<div class="intro"><div class="scene intro-scene sr" id="sr">${sunrise(W)}</div>
-        <p class="eyebrow">Willkommen bei Hayven</p><h1>So viele Tiere kannst du verschonen</h1>
+        <p class="eyebrow">Willkommen bei Hayven</p><p class="rosa">Auf einem Lebenshof dürfen Rosa und Lumi zusammenbleiben und alt werden.</p><h1>So viele Tiere kannst du verschonen</h1>
         <div class="seg" role="tablist">${[["vegan", "Vegan"], ["veggie", "Vegetarisch"]].map(([k, n]) => `<button type="button" id="rm-${k}" data-rm="${k}" aria-selected="${S.mode === k}">${n}</button>`).join("")}</div>
         <div class="count"><b id="cnt">0</b><span>Tiere im Jahr</span></div>
         <div class="mini"><div><b id="cw">${num(yearOf() / 52)}</b><span>Tiere pro Woche</span></div><div><b id="cd">${num(yearOf() / 365)}</b><span>Tiere pro Tag</span></div>
@@ -430,7 +571,7 @@
       requestAnimationFrame(() => requestAnimationFrame(() => { const sr = $("#sr"); if (sr) sr.classList.add("day"); }));
       setTimeout(() => countUp($("#cnt"), yearOf(), 2200), reduce() ? 0 : 1600);
       $$("[data-rm]").forEach(b => b.onclick = () => { S.mode = b.dataset.rm; $$("[data-rm]").forEach(x => x.setAttribute("aria-selected", x === b)); countUp($("#cnt"), yearOf(), 600); $("#cw").textContent = num(yearOf() / 52); $("#cd").textContent = num(yearOf() / 365); $("#cc").textContent = fCO2(365 * envDay("co2")); $("#cwa").textContent = fL(365 * envDay("water")); });
-      $("#on1").onclick = () => { if (ob.replay) { ob.replay = false; save(); render(); } else onboarding("path"); };
+      $("#on1").onclick = () => { if (ob.replay) { ob.replay = false; Music.stop(); save(); render(); } else onboarding("path"); };
     } else if (step === "path") {
       V.innerHTML = `<div class="intro"><p class="eyebrow">Schritt 1 von 3</p><h1>Wo stehst du gerade?</h1>
         <div class="ways">
@@ -463,6 +604,7 @@
     }
   }
   function finish() {
+    Music.stop();
     S.setup = true; S.path = ob.path; S.start = today(); S.tasks = [];
     let made = [];
     if (S.path === "bin" && ob.since && ob.since < today()) made = applySince(ob.since);

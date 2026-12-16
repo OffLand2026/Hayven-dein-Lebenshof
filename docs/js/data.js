@@ -164,14 +164,33 @@
     ["Fleischbrühe", "Gemüsebrühe", "Suppen, Risotto", "both"]
   ];
 
+  /* Rezepte: [Name, Minuten, Weg, Zutaten, Zubereitung, Kategorie]  fr = Frühstück, ha = Mittag und Abend, sn = Snacks und Aufstriche, su = Süßes */
   const RECIPES = [
-    ["Rote-Linsen-Bolognese", 25, "vegan", ["150 g rote Linsen", "1 Dose Tomaten", "1 Zwiebel, 1 Knoblauchzehe", "Oregano, Salz, Pfeffer", "Nudeln nach Wahl"], "Zwiebel und Knoblauch anbraten, Linsen und Tomaten mit 300 ml Wasser 15 Minuten köcheln lassen, würzen, zu Nudeln servieren."],
-    ["Kichererbsen-Curry", 20, "vegan", ["1 Dose Kichererbsen", "1 Dose Kokosmilch", "2 EL Currypaste", "1 Handvoll Spinat", "Reis"], "Currypaste kurz anrösten, Kokosmilch und Kichererbsen 10 Minuten köcheln, Spinat unterheben, mit Reis essen."],
-    ["Tofu-Rührei", 10, "vegan", ["200 g Naturtofu", "½ TL Kurkuma", "1 Prise Kala Namak", "Schnittlauch", "Etwas Pflanzendrink"], "Tofu in die Pfanne bröseln, mit Kurkuma und einem Schuss Pflanzendrink 5 Minuten braten, mit Kala Namak und Schnittlauch würzen."],
-    ["Cashew-Aufstrich", 10, "vegan", ["150 g Cashews, eingeweicht", "2 EL Hefeflocken", "Saft einer halben Zitrone", "1 kleine Knoblauchzehe", "Salz"], "Alles mit 50 ml Wasser cremig pürieren. Hält im Kühlschrank etwa 4 Tage."],
-    ["Ofengemüse mit Halloumi", 35, "veggie", ["2 Paprika, 1 Zucchini", "1 rote Zwiebel", "200 g Halloumi", "Olivenöl, Rosmarin", "Fladenbrot"], "Gemüse mit Öl und Rosmarin 20 Minuten backen, Halloumi in Scheiben dazulegen und 10 Minuten mitbacken."],
-    ["Spinat-Feta-Omelett", 10, "veggie", ["3 Eier", "1 Handvoll Spinat", "50 g Feta", "Salz, Pfeffer"], "Eier verquirlen, Spinat kurz anbraten, Eier darüber geben, Feta darüberbröseln und stocken lassen."]
+    ["Rote-Linsen-Bolognese", 25, "vegan", ["150 g rote Linsen", "1 Dose Tomaten", "1 Zwiebel, 1 Knoblauchzehe", "Oregano, Salz, Pfeffer", "Nudeln nach Wahl"], "Zwiebel und Knoblauch anbraten, Linsen und Tomaten mit 300 ml Wasser 15 Minuten köcheln lassen, würzen, zu Nudeln servieren.", "ha"],
+    ["Kichererbsen-Curry", 20, "vegan", ["1 Dose Kichererbsen", "1 Dose Kokosmilch", "2 EL Currypaste", "1 Handvoll Spinat", "Reis"], "Currypaste kurz anrösten, Kokosmilch und Kichererbsen 10 Minuten köcheln, Spinat unterheben, mit Reis essen.", "ha"],
+    ["Chili sin Carne", 35, "vegan", ["100 g Sojagranulat", "300 ml Gemüsebrühe", "1 Zwiebel, 1 Paprika", "1 Dose Kidneybohnen, 1 Dose Mais", "1 Dose Tomaten", "Chili, Kreuzkümmel, Salz"], "Sojagranulat 10 Minuten in heißer Brühe quellen lassen. Zwiebel und Paprika anbraten, Granulat kurz mitbraten, Tomaten, Bohnen und Mais dazu und 20 Minuten köcheln. Kräftig würzen.", "ha"],
+    ["Linsen-Dal", 30, "vegan", ["200 g rote Linsen", "1 Dose Kokosmilch", "1 Dose Tomaten", "1 Zwiebel, 1 Stück Ingwer, 2 Knoblauchzehen", "2 TL Currypulver, 1 TL Kurkuma", "Reis oder Fladenbrot"], "Zwiebel, Ingwer und Knoblauch anbraten, Gewürze kurz mitrösten. Linsen, Tomaten, Kokosmilch und 300 ml Wasser dazu und 20 Minuten köcheln, bis die Linsen zerfallen.", "ha"],
+    ["Erdnuss-Nudeln", 15, "vegan", ["250 g Nudeln", "3 EL Erdnussmus", "3 EL Sojasoße", "Saft einer Limette", "1 TL Ahornsirup", "Gurke, Möhre, Frühlingszwiebel"], "Nudeln kochen. Erdnussmus, Sojasoße, Limette, Sirup und etwas Nudelwasser glatt rühren, mit den Nudeln mischen, Gemüse in Streifen darüber.", "ha"],
+    ["Gemüsepfanne mit Räuchertofu", 20, "vegan", ["200 g Räuchertofu", "1 Brokkoli", "1 Paprika", "2 EL Sojasoße", "1 TL Sesamöl", "Reis"], "Tofu würfeln und knusprig braten. Gemüse dazu und 6 bis 8 Minuten mitbraten, mit Sojasoße und Sesamöl ablöschen, mit Reis essen.", "ha"],
+    ["Pasta mit Brokkoli und Knoblauch", 15, "vegan", ["250 g Spaghetti", "1 Brokkoli", "3 Knoblauchzehen", "4 EL Olivenöl", "Chiliflocken, Zitronenschale", "2 EL Hefeflocken"], "Brokkoliröschen die letzten 4 Minuten mit den Nudeln kochen. Knoblauch in Öl sanft anbraten, Nudeln und Brokkoli darin schwenken, mit Chili, Zitrone und Hefeflocken würzen.", "ha"],
+    ["Ofenkartoffeln mit Kräuter-Dip", 40, "vegan", ["1 kg Kartoffeln", "2 EL Öl, Rosmarin, Salz", "250 g Sojajoghurt natur", "1 Bund Kräuter", "1 Knoblauchzehe, Zitronensaft"], "Kartoffeln vierteln, mit Öl und Gewürzen 35 Minuten bei 200 °C backen. Joghurt mit gehackten Kräutern, Knoblauch, Zitrone und Salz verrühren.", "ha"],
+    ["Kichererbsen-Wrap", 10, "vegan", ["1 Dose Kichererbsen", "1 EL Senf, 2 EL Sojajoghurt", "1 Gurke, Salat", "4 Weizen-Tortillas", "Salz, Pfeffer, Dill"], "Kichererbsen grob zerdrücken, mit Senf, Joghurt und Gewürzen mischen. Mit Gurke und Salat in die Tortillas wickeln.", "ha"],
+    ["Tofu-Rührei", 10, "vegan", ["200 g Naturtofu", "½ TL Kurkuma", "1 Prise Kala Namak", "Schnittlauch", "Etwas Pflanzendrink"], "Tofu in die Pfanne bröseln, mit Kurkuma und einem Schuss Pflanzendrink 5 Minuten braten, mit Kala Namak und Schnittlauch würzen.", "fr"],
+    ["Overnight Oats", 5, "vegan", ["50 g Haferflocken", "150 ml Pflanzendrink", "1 EL Chiasamen", "1 Handvoll Beeren", "1 TL Ahornsirup"], "Alles in einem Glas verrühren und über Nacht in den Kühlschrank stellen. Morgens mit frischem Obst essen.", "fr"],
+    ["Bananen-Pancakes", 20, "vegan", ["150 g Mehl", "1 reife Banane", "200 ml Pflanzendrink", "1 TL Backpulver", "1 Prise Salz", "Öl zum Braten"], "Banane zerdrücken und mit den übrigen Zutaten glatt rühren. Kleine Pancakes in wenig Öl von beiden Seiten goldbraun backen.", "fr"],
+    ["Hummus", 10, "vegan", ["1 Dose Kichererbsen", "2 EL Tahini", "Saft einer Zitrone", "1 Knoblauchzehe", "½ TL Kreuzkümmel, Salz"], "Kichererbsen abgießen, etwas Wasser auffangen. Alles mit 3 bis 4 EL davon cremig pürieren.", "sn"],
+    ["Cashew-Aufstrich", 10, "vegan", ["150 g Cashews, eingeweicht", "2 EL Hefeflocken", "Saft einer halben Zitrone", "1 kleine Knoblauchzehe", "Salz"], "Alles mit 50 ml Wasser cremig pürieren. Hält im Kühlschrank etwa 4 Tage.", "sn"],
+    ["Geröstete Kichererbsen", 30, "vegan", ["1 Dose Kichererbsen", "1 EL Öl", "1 TL Paprikapulver", "Salz"], "Kichererbsen gut trocken tupfen, mit Öl und Gewürzen mischen und 25 Minuten bei 200 °C knusprig rösten.", "sn"],
+    ["Schoko-Mousse aus Aquafaba", 20, "vegan", ["Flüssigkeit aus 1 Dose Kichererbsen", "100 g Zartbitterschokolade ohne Milch", "1 EL Zucker", "1 Prise Salz"], "Kichererbsenwasser mit Zucker steif schlagen wie Eischnee. Geschmolzene, leicht abgekühlte Schokolade vorsichtig unterheben, 2 Stunden kühlen.", "su"],
+    ["Bananen-Eis", 5, "vegan", ["2 gefrorene Bananen in Scheiben", "1 Schuss Pflanzendrink", "1 EL Kakao oder Erdnussmus"], "Alles im Mixer cremig pürieren und sofort essen.", "su"],
+    ["Ofengemüse mit Halloumi", 35, "veggie", ["2 Paprika, 1 Zucchini", "1 rote Zwiebel", "200 g Halloumi (mit mikrobiellem Lab)", "Olivenöl, Rosmarin", "Fladenbrot"], "Gemüse mit Öl und Rosmarin 20 Minuten backen, Halloumi in Scheiben dazulegen und 10 Minuten mitbacken.", "ha"],
+    ["Shakshuka", 25, "veggie", ["4 Eier", "1 Dose Tomaten", "1 Paprika, 1 Zwiebel", "1 TL Kreuzkümmel, 1 TL Paprikapulver", "Petersilie, Brot"], "Zwiebel und Paprika anbraten, Gewürze und Tomaten dazu und 10 Minuten einkochen. Mulden drücken, Eier hineinschlagen und zugedeckt stocken lassen.", "ha"],
+    ["Griechischer Salat", 10, "veggie", ["1 Gurke, 3 Tomaten", "1 rote Zwiebel, Oliven", "200 g Feta (mit mikrobiellem Lab)", "Olivenöl, Oregano"], "Gemüse grob schneiden, Feta darüberbröseln, mit Öl und Oregano anmachen.", "ha"],
+    ["Spinat-Feta-Omelett", 10, "veggie", ["3 Eier", "1 Handvoll Spinat", "50 g Feta (mit mikrobiellem Lab)", "Salz, Pfeffer"], "Eier verquirlen, Spinat kurz anbraten, Eier darüber geben, Feta darüberbröseln und stocken lassen.", "fr"],
+    ["Joghurt-Bowl", 5, "veggie", ["200 g Naturjoghurt", "3 EL Müsli", "1 Handvoll Obst", "1 TL Honig"], "Joghurt in eine Schale geben, mit Müsli, Obst und Honig belegen.", "fr"],
+    ["Pfannkuchen", 20, "veggie", ["200 g Mehl", "2 Eier", "350 ml Milch", "1 Prise Salz", "Butter zum Braten"], "Alles glatt rühren, 10 Minuten quellen lassen und dünne Pfannkuchen in wenig Butter backen. Süß mit Apfelmus oder herzhaft mit Spinat.", "su"]
   ];
+
 
   /* Trost nach einem schweren Tag ({n} = Tiername) */
   const COMFORT = [
@@ -182,29 +201,30 @@
   ];
 
 
-  /* Startprogramm: 21 Tage, für alle, die vegan oder vegetarisch werden wollen. [Titel, Text, Aufgabe, Weg] */
+  /* Startprogramm: drei Wochen, für alle, die vegan oder vegetarisch werden wollen.
+     [Titel, Text, Aufgabe, Weg, Eingabe]  Eingabe: null = abhaken, {t:"text", ph}, {t:"pick", o:[…]}, {t:"multi", o:"rezepte"|[…], n} */
   const START = [
-    ["Warum willst du starten?", "Wer sein Warum kennt, bleibt dran. Für die Tiere, fürs Klima, für die Gesundheit: Alles zählt.", "Schreib dir einen Satz auf, warum du startest.", "both"],
-    ["Ein Frühstück tauschen", "Fang mit der leichtesten Mahlzeit an. Haferflocken mit Obst, Brot mit Hummus oder Erdnussbutter.", "Iss morgen ein pflanzliches Frühstück.", "both"],
-    ["Vorräte checken", "Schau in deinen Schrank: Nudeln, Reis, Linsen, Tomaten aus der Dose. Vieles ist schon pflanzlich.", "Finde fünf Dinge zu Hause, die schon passen.", "both"],
-    ["Fleisch ersetzen", "Linsen in die Bolognese, Kichererbsen in den Salat, Räuchertofu in die Pfanne.", "Koch ein Gericht, in dem sonst Fleisch wäre.", "both"],
-    ["Fisch ersetzen", "Fische sind die meisten Tiere, die du verschonst. Jod bekommst du über Jodsalz, Omega-3 aus Leinöl und Walnüssen.", "Stell auf Jodsalz um, falls du es noch nicht hast.", "both"],
-    ["Pflanzendrink probieren", "Hafer, Soja, Mandel: Jeder schmeckt anders. Im Kaffee schäumen Barista-Sorten am besten.", "Probier zwei Pflanzendrinks und such dir einen Liebling.", "vegan"],
-    ["Einkaufen mit Blick", "Achte auf das V-Label oder die Zutatenliste. Gelatine, Fischsoße und Fleischbrühe verstecken sich gern.", "Lies beim nächsten Einkauf drei Zutatenlisten.", "both"],
-    ["Eier beim Backen", "Ein Ei ersetzt du mit 1 EL Leinsamen und 3 EL Wasser oder mit 3 EL Apfelmus.", "Back etwas ohne Ei, zum Beispiel Bananenbrot.", "vegan"],
-    ["Käse ist kein Muss", "Käse ist für viele das Schwerste. Hefeflocken, Cashewcreme und guter Hummus helfen.", "Mach den Cashew-Aufstrich aus den Rezepten.", "vegan"],
-    ["Lab im Käse", "Viele Hartkäse wie Parmesan werden mit Lab aus dem Kälbermagen gemacht. Es gibt sie auch mit mikrobiellem Lab.", "Prüf deinen Lieblingskäse auf das Lab.", "veggie"],
-    ["Satt bleiben", "Hülsenfrüchte, Vollkorn und Nüsse machen lange satt. Hunger ist oft nur zu wenig Eiweiß.", "Iss heute eine Portion Hülsenfrüchte.", "both"],
-    ["B12 klären", "Vitamin B12 steckt fast nur in tierischen Lebensmitteln. Vegan brauchst du ein Präparat, vegetarisch lohnt sich ein Blick auf den Wert.", "Besorg dir B12 oder frag in der Hausarztpraxis nach.", "both"],
-    ["Auswärts essen", "Schau vorher auf die Karte. Viele Restaurants passen Gerichte gern an, wenn man freundlich fragt.", "Such dir ein Restaurant mit pflanzlichen Gerichten in deiner Nähe.", "both"],
-    ["Familie und Freunde", "Du musst niemanden überzeugen. Ein gutes Essen sagt mehr als jede Diskussion.", "Koch oder bring etwas mit, das allen schmeckt.", "both"],
-    ["Eine ganze Woche planen", "Wer plant, greift seltener zu Notlösungen. Drei feste Lieblingsgerichte reichen für den Anfang.", "Schreib drei Gerichte auf, die du diese Woche kochst.", "both"],
-    ["Snacks parat haben", "Nüsse, Obst, Gemüsesticks mit Hummus. Hunger unterwegs ist die häufigste Falle.", "Pack dir morgen einen Snack ein.", "both"],
-    ["Ausrutscher sind okay", "Ein Ausrutscher ist kein Scheitern. Jede pflanzliche Mahlzeit zählt, auch nach einem schwachen Tag.", "Sei heute nett zu dir.", "both"],
-    ["Neues ausprobieren", "Tempeh, Seitan, Jackfruit, Linsennudeln: Es gibt so viel zu entdecken.", "Kauf ein Produkt, das du noch nie probiert hast.", "both"],
-    ["Milch im Versteck", "Milchpulver und Molke stecken in Chips, Brot und Schokolade. Dunkle Schokolade ist oft ohne.", "Finde eine Schokolade ohne Milch.", "vegan"],
-    ["Rückblick", "Schau, wie viele Tiere schon auf deinem Hof leben. Das hast du geschafft.", "Lies die Geschichte von einem deiner Tiere.", "both"],
-    ["Dein neuer Alltag", "Drei Wochen, viele neue Gewohnheiten. Ab jetzt kannst du sagen: Ich lebe so.", "Entscheide, wie es für dich weitergeht.", "both"]
+    ["Warum willst du starten?", "Wer sein Warum kennt, bleibt dran. Für die Tiere, fürs Klima, für die Gesundheit: Alles zählt. Dein Satz erscheint ab jetzt auf deinem Hof und erinnert dich an schweren Tagen.", "Schreib auf, warum du startest.", "both", { t: "text", ph: "Ich mache das, weil …" }],
+    ["Ein Frühstück tauschen", "Fang mit der leichtesten Mahlzeit an. Viele Frühstücke sind schon pflanzlich oder fast.", "Welches pflanzliche Frühstück probierst du morgen?", "both", { t: "pick", o: ["Haferflocken mit Obst", "Brot mit Hummus", "Erdnussbutter-Toast", "Smoothie", "Tofu-Rührei", "Overnight Oats"] }],
+    ["Vorräte checken", "Schau in deinen Schrank: Nudeln, Reis, Linsen, Tomaten aus der Dose. Vieles ist schon pflanzlich.", "Was hast du gefunden, das schon passt?", "both", { t: "text", ph: "z. B. Nudeln, Reis, Linsen, passierte Tomaten …" }],
+    ["Fleisch ersetzen", "Linsen in die Bolognese, Kichererbsen in den Salat, Räuchertofu in die Pfanne.", "Womit ersetzt du diese Woche Fleisch?", "both", { t: "pick", o: ["Linsen", "Kichererbsen", "Räuchertofu", "Sojagranulat", "Seitan", "Tempeh"] }],
+    ["Fisch ersetzen", "Fische sind die meisten Tiere, die du verschonst. Jod bekommst du über Jodsalz, Omega-3 aus Leinöl und Walnüssen.", "Ich nutze Jodsalz.", "both", null],
+    ["Pflanzendrink probieren", "Hafer, Soja, Mandel: Jeder schmeckt anders. Im Kaffee schäumen Barista-Sorten am besten.", "Welcher Pflanzendrink ist dein Liebling?", "vegan", { t: "pick", o: ["Hafer", "Soja", "Mandel", "Erbse", "Reis", "Kokos"] }],
+    ["Einkaufen mit Blick", "Achte auf das V-Label oder die Zutatenliste. Gelatine, Fischsoße und Fleischbrühe verstecken sich gern.", "Was hast du beim Einkaufen entdeckt?", "both", { t: "text", ph: "z. B. Gelatine in Gummibärchen …" }],
+    ["Eier beim Backen", "Ein Ei ersetzt du mit 1 EL Leinsamen und 3 EL Wasser oder mit 3 EL Apfelmus.", "Ich habe etwas ohne Ei gebacken.", "vegan", null],
+    ["Käse ist kein Muss", "Käse ist für viele das Schwerste. Hefeflocken, Cashewcreme und guter Hummus helfen.", "Was hilft dir gegen Lust auf Käse?", "vegan", { t: "pick", o: ["Hefeflocken", "Cashew-Aufstrich", "Hummus", "Veganer Käse", "Avocado"] }],
+    ["Lab im Käse", "Viele Hartkäse wie Parmesan werden mit Lab aus dem Kälbermagen gemacht. Es gibt sie auch mit mikrobiellem Lab.", "Ich habe meinen Lieblingskäse auf das Lab geprüft.", "veggie", null],
+    ["Satt bleiben", "Hülsenfrüchte, Vollkorn und Nüsse machen lange satt. Hunger ist oft nur zu wenig Eiweiß.", "Ich habe heute eine Portion Hülsenfrüchte gegessen.", "both", null],
+    ["B12 klären", "Vitamin B12 steckt fast nur in tierischen Lebensmitteln. Vegan brauchst du ein Präparat, vegetarisch lohnt sich ein Blick auf den Wert.", "Ich habe mich um B12 gekümmert.", "both", null],
+    ["Auswärts essen", "Schau vorher auf die Karte. Viele Restaurants passen Gerichte gern an, wenn man freundlich fragt.", "Welches Restaurant in deiner Nähe hat pflanzliche Gerichte?", "both", { t: "text", ph: "Name des Restaurants" }],
+    ["Familie und Freunde", "Du musst niemanden überzeugen. Ein gutes Essen sagt mehr als jede Diskussion.", "Was kochst oder bringst du mit?", "both", { t: "text", ph: "z. B. Chili sin Carne für alle" }],
+    ["Eine Woche planen", "Wer plant, greift seltener zu Notlösungen. Drei feste Lieblingsgerichte reichen für den Anfang.", "Such dir drei Rezepte für diese Woche aus.", "both", { t: "multi", o: "rezepte", n: 3 }],
+    ["Snacks parat haben", "Hunger unterwegs ist die häufigste Falle. Mit einem Snack in der Tasche passiert das nicht.", "Welchen Snack packst du dir ein?", "both", { t: "pick", o: ["Nüsse", "Obst", "Gemüsesticks mit Hummus", "Reiswaffeln", "Studentenfutter"] }],
+    ["Ausrutscher sind okay", "Ein Ausrutscher ist kein Scheitern. Jede pflanzliche Mahlzeit zählt, auch nach einem schwachen Tag.", "Was sagst du dir, wenn mal etwas schiefgeht?", "both", { t: "text", ph: "z. B. Morgen ist ein neuer Tag." }],
+    ["Neues ausprobieren", "Tempeh, Seitan, Jackfruit, Linsennudeln: Es gibt so viel zu entdecken.", "Was probierst du als Nächstes?", "both", { t: "pick", o: ["Tempeh", "Seitan", "Jackfruit", "Linsennudeln", "Lupinen", "Seidentofu"] }],
+    ["Milch im Versteck", "Milchpulver und Molke stecken in Chips, Brot und Schokolade. Dunkle Schokolade ist oft ohne.", "Ich habe eine Schokolade ohne Milch gefunden.", "vegan", null],
+    ["Rückblick", "Schau, wie viele Tiere schon auf deinem Hof leben. Das hast du geschafft.", "Was hat sich für dich verändert?", "both", { t: "text", ph: "z. B. Ich koche viel mehr selbst." }],
+    ["Dein neuer Alltag", "Drei Wochen, viele neue Gewohnheiten. Ab morgen kannst du sagen: Ich lebe so.", "Ich bin bereit für meinen neuen Alltag.", "both", null]
   ];
 
   /* Wusstest du? Lebensmittel und Getränke, bei denen man es oft nicht weiß.
@@ -261,5 +281,22 @@
     car: 0.15,    // kg CO2 pro Autokilometer (Mittelklasse-Benziner, etwa)
     tub: 150      // Liter pro Badewanne
   };
-  window.HAYVEN_DATA = { ENV, WHY, START, DYK, SOON, SOON_SRC, WORLD, SAVED, PER_DAY, ART, NAMES, TRAITS, STORY, CH_AT, CH_T, HARD, KNOW, SWAPS, RECIPES, COMFORT };
+
+  /* Einstieg: die Geschichte von Rosa und ihrem Kalb Lumi. [Bild, Text] */
+  const TALE = [
+    ["birth", "Das ist Rosa. Heute Nacht hat sie ihr erstes Kalb bekommen. Wir nennen es Lumi."],
+    ["close", "Rosa leckt Lumi trocken und lässt ihn nicht aus den Augen. Kühe sind fürsorgliche Mütter."],
+    ["apart", "Nach wenigen Stunden wird Lumi von ihr getrennt. Ihre Milch ist für uns bestimmt."],
+    ["call", "Rosa ruft nach ihrem Kind. Oft tagelang."],
+    ["boy", "Lumi ist ein Junge. Er wird nie Milch geben. Nach wenigen Monaten wird er geschlachtet."],
+    ["again", "Rosa wird jedes Jahr wieder trächtig, damit die Milch weiter fließt. Jedes Mal verliert sie ihr Kalb."],
+    ["end", "Mit etwa fünf Jahren gibt sie weniger Milch. Dann wird auch Rosa geschlachtet. Kühe könnten 20 Jahre alt werden."]
+  ];
+  /* Danach: Fakten. [große Zahl, Text] Übliche Werte in Deutschland, Lebenserwartung wie auf Lebenshöfen, weltweit nach FAO */
+  const FACTS = [
+    ["5 Wochen", "So kurz lebt ein Masthuhn. Hühner können bis zu 8 Jahre alt werden."],
+    ["6 Monate", "So kurz lebt ein Mastschwein. Schweine können 15 Jahre alt werden."],
+    ["über 200 Millionen", "Landtiere werden weltweit geschlachtet, an jedem einzelnen Tag. Dazu kommen Milliarden Fische."]
+  ];
+  window.HAYVEN_DATA = { TALE, FACTS, ENV, WHY, START, DYK, SOON, SOON_SRC, WORLD, SAVED, PER_DAY, ART, NAMES, TRAITS, STORY, CH_AT, CH_T, HARD, KNOW, SWAPS, RECIPES, COMFORT };
 })();

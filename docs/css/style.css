@@ -35,7 +35,7 @@ p{margin:0}
 .btn.danger{background:#d1553c;width:auto}
 .btn:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--panel);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 6px) max(8px,env(safe-area-inset-left,0px));z-index:5}
+.nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--panel);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 6px) max(8px,env(safe-area-inset-left,0px));z-index:5}
 .nav button{font:700 13px Nunito,sans-serif;background:none;border:0;color:var(--mute);display:grid;justify-items:center;gap:2px;min-height:52px;cursor:pointer}
 .nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .nav [aria-current=page]{color:var(--grass2)}
@@ -197,3 +197,35 @@ body.dark-intro{background:#0e1630;color:#eef0e2}
 .drip{animation:dripB 2.4s ease-in-out infinite}
 @keyframes dripB{50%{transform:translateY(4px)}}
 @media(prefers-reduced-motion:reduce){.car,.puff,.tree,.road,.fill,.wave,.drop,.bub,.leaf,.drip,.herd .pop{animation:none}.puff,.drop,.bub{display:none}}
+/* v0.3: Startprogramm mit Eingaben, Frage des Tages, Warum */
+textarea{font:inherit;font-size:16px;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);width:100%;resize:vertical}
+.stepf{display:grid;gap:8px}.stepf .btn{justify-self:start}
+.q{font-weight:800}
+.notes summary{font-weight:800;cursor:pointer;min-height:32px;color:var(--grass2)}
+.notes p{margin-top:6px}
+.why-card{background:linear-gradient(135deg,#fff3d6,#ffe7de);border:0;color:#5a2a12}
+.why-card .eyebrow{color:#b8452f}
+.quote{font:600 20px/1.35 Fredoka,Nunito,sans-serif}
+.card.dyk.today{border:2px dashed var(--sun)}
+.nav button{font-size:12px}
+/* Einstieg: Geschichte von Rosa und Lumi */
+.story .muted-l{font-size:17px;color:#b3bba3}
+.story .ghost-l{background:transparent;border:1.5px solid #59627a;color:#eef0e2}
+.story.facts .line b{font-size:clamp(40px,12vw,60px);line-height:1}
+.story .src{font:400 13px/1.4 Nunito,sans-serif;color:#8e96a8}
+.tale{display:grid;gap:14px;padding-top:4px}
+.tale .bars{display:flex;gap:4px}
+.tale .bars i{flex:1;height:4px;border-radius:2px;background:#3a4566;overflow:hidden;position:relative}
+.tale .bars i.full{background:#ffc94a}
+.tale .bars i.run::after{content:"";position:absolute;inset:0;background:#ffc94a;transform-origin:left;animation:barRun 7s linear forwards}
+@keyframes barRun{from{transform:scaleX(0)}}
+.tale-top{display:flex;justify-content:space-between}
+.tale-top .linkbtn{color:#b3bba3}
+.tale-scene{aspect-ratio:16/10;cursor:pointer;animation:fadeIn 1.2s ease-out}
+@keyframes fadeIn{from{opacity:0}}
+.tale-text{font:600 clamp(21px,5.6vw,27px)/1.35 Fredoka,Nunito,sans-serif;color:#fff;min-height:5.4em;animation:fadeUp 1.4s .4s ease-out both}
+.tale .btn.light{background:#ffc94a;color:#22301c}
+.callw{animation:callw 1.6s ease-out infinite;opacity:0}
+@keyframes callw{0%{opacity:0;transform:translateX(-6px)}30%{opacity:.9}100%{opacity:0;transform:translateX(16px)}}
+.rosa{font:600 18px/1.4 Fredoka,Nunito,sans-serif;color:var(--grass2)}
+@media(prefers-reduced-motion:reduce){.tale .bars i.run::after{animation:none;transform:scaleX(.5)}.callw{animation:none;opacity:.8}.tale-scene,.tale-text{animation:none}}
