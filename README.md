@@ -3,7 +3,11 @@
 Handy-App für den Lebenshof **Hayven**, gebaut mit [Expo](https://expo.dev) und React Native.
 Die App läuft auf iPhone, Android und im Browser.
 
-## Loslegen
+## Web-App (spielbar)
+
+Im Ordner `docs/` liegt die erste spielbare Version von Hayven als Web-App ohne Framework (HTML, CSS, JavaScript). GitHub Pages veröffentlicht diesen Ordner. Auf dem iPhone die Seite in Safari öffnen und über Teilen → „Zum Home-Bildschirm“ als App ablegen. Details in `docs/LIESMICH.md`.
+
+## Expo-App: Loslegen
 
 1. Abhängigkeiten installieren:
 
