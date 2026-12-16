@@ -312,6 +312,7 @@
     <div class="card"><h3>Testmodus</h3><p class="muted">Mehrere Tage hintereinander eintragen, um Einzüge und Kapitel auszuprobieren.</p>
       <label class="toggle"><input type="checkbox" id="testT" ${S.test ? "checked" : ""}> Testmodus an</label></div>
     <div class="card"><h3>Neu anfangen</h3><p class="muted">Löscht deinen Hof mit allen Tieren auf diesem Gerät.</p><button class="btn ghost" type="button" id="reset">Hof zurücksetzen</button><div id="resetAsk" hidden><p><b>Wirklich alles löschen?</b></p><div class="row2"><button class="btn danger" type="button" id="resetYes">Ja, löschen</button><button class="btn ghost" type="button" id="resetNo">Abbrechen</button></div></div></div>
+    <p class="muted small">Restaurants: © OpenStreetMap-Mitwirkende. Produkte und Preise: Open Prices (Open Food Facts), beide unter ODbL. Preise sind von Nutzern erfasst und können abweichen.</p>
     <p class="muted small">Hayven · Zahlen: Animal Charity Evaluators (2021), weltweiter Durchschnitt, nur Wirbeltiere: etwa 105 Tiere im Jahr bei rein pflanzlicher Ernährung. Für vegetarisch sind Legehennen, Küken und anteilig Milchkühe abgezogen. Schätzungen reichen je nach Methode von etwa 37 bis 200 Tieren im Jahr.</p>`;
   }
 
@@ -349,16 +350,16 @@
   }
   function viewListe() {
     const sh = shop(), st = storeOf(sh.store), L = listOf(), open = L.filter(i => !i.done), done = L.filter(i => i.done);
-    const groups = {}; open.forEach(i => (groups[aisleOf(i.t)] = groups[aisleOf(i.t)] || []).push(i));
+    const groups = {}; open.forEach(i => { const g = i.a || aisleOf(i.t); (groups[g] = groups[g] || []).push(i); });
     const order = ["Obst & Gemüse", "Brot & Backwaren", "Kühlregal", "Vorrat", "Süßes & Snacks", "Getränke", "Tiefkühl", "Drogerie & Haushalt", "Sonstiges"].filter(g => groups[g]);
     const row = i => `<li class="item${i.done ? " done" : ""}"><button type="button" class="tick" data-tick="${i.id}" aria-pressed="${i.done}" aria-label="${esc(i.t)} abhaken"></button>
-      <span class="it"><b>${esc(i.t)}</b>${i.orig ? `<small>statt ${esc(i.orig)} · <button type="button" class="linkbtn" data-keep="${i.id}">Original behalten</button></small>` : ""}${i.from ? `<small>für ${esc(i.from)}</small>` : ""}</span>
+      <span class="it"><b>${i.brand ? `<span class="brand">${esc(i.brand)}</span> ` : ""}${esc(i.t)}${i.n > 1 ? ` <span class="cntx">${i.n}×</span>` : ""}</b>${i.price ? `<small>${esc(i.pack || "")}${i.pack ? " · " : ""}${euro(i.price * (i.n || 1))}${i.date ? "" : " (Preis geschätzt)"}${i.k && CAT && productsAt(shop().store, i.k).length > 1 ? ` · <button type="button" class="linkbtn" data-alt="${i.id}">Andere Marke</button>` : ""}</small>` : ""}${i.orig ? `<small>statt ${esc(i.orig)} · <button type="button" class="linkbtn" data-keep="${i.id}">Original behalten</button></small>` : ""}${i.from ? `<small>für ${esc(i.from)}</small>` : ""}</span>
       <button type="button" class="del" data-del="${i.id}" aria-label="${esc(i.t)} löschen">×</button></li>`;
-    return `<div class="card">
+    return `${planCard()}<div class="card">
       <p class="eyebrow">Laden</p>
       <div class="chips scroll">${D.STORES.map(([k, n]) => `<button type="button" class="chip" data-store="${k}" aria-pressed="${sh.store === k}">${n}${sh.lists[k] && sh.lists[k].some(i => !i.done) ? ` <span class="cnt">${sh.lists[k].filter(i => !i.done).length}</span>` : ""}</button>`).join("")}</div>
       ${st[2] ? `<p class="muted small">Tipp für ${esc(st[1])}: Die vegane Eigenmarke heißt „${esc(st[2])}“.</p>` : ""}
-      <form id="addF" class="inline"><input id="addIn" maxlength="200" autocomplete="off" placeholder="z. B. Milch, Nudeln, Käse" aria-label="Was brauchst du?"><button class="btn small" type="submit">Dazu</button></form>
+      <form id="addF" class="inline"><input id="addIn" maxlength="200" autocomplete="off" placeholder="Noch etwas dazu, z. B. Milch" aria-label="Was brauchst du noch?"><button class="btn small" type="submit">Dazu</button></form>
       <label class="toggle"><input type="checkbox" id="autoT" ${sh.auto ? "checked" : ""}> Automatisch ${S.mode === "vegan" ? "vegan" : "vegetarisch"} tauschen</label>
       <p class="muted small">Schreibst du zum Beispiel „${S.mode === "vegan" ? "Milch" : "Hackfleisch"}“, landet gleich „${S.mode === "vegan" ? "Haferdrink" : "Erbsenhack oder Sojagranulat"}“ auf dem Zettel. Mehrere Sachen trennst du mit Komma.</p>
       <button type="button" class="btn ghost" id="fromRecipe">Zutaten aus einem Rezept holen</button></div>
@@ -510,6 +511,7 @@
   }
   function bindAlltag() {
     $$("[data-at]").forEach(b => b.onclick = () => { aTab = b.dataset.at; render(); });
+    bindPlan();
     $$("[data-store]").forEach(b => b.onclick = () => { shop().store = b.dataset.store; save(); render(); });
     const af = $("#addF"); if (af) af.onsubmit = e => { e.preventDefault(); const v = $("#addIn").value.trim(); if (!v) return; const o = addItems(v); render(); const i = $("#addIn"); if (i) i.focus();
       toast(o.swapped ? (o.swapped === 1 ? "Automatisch getauscht" : o.swapped + " Sachen automatisch getauscht") : o.added ? "Steht drauf" : "Steht schon drauf"); };
@@ -526,6 +528,168 @@
     const pf = $("#placeF"); if (pf) pf.onsubmit = e => { e.preventDefault(); const v = $("#placeIn").value.trim(); if (v) findPlace(v); };
     $$("[data-mf]").forEach(b => b.onclick = () => { mapFilter = b.dataset.mf; $$("[data-mf]").forEach(x => x.setAttribute("aria-selected", x === b)); if (map) drawMap(true); });
     if ($("#map")) initMap(); else if (map) { map.remove(); map = null; }
+  }
+
+
+  /* ---------- Wochen-Einkauf planen: Budget, Laden, Wünsche → Plan und Zettel mit Produkten ---------- */
+  let CAT = null;
+  const loadCat = () => CAT ? Promise.resolve(CAT) : fetch("data/catalog.json?v=9").then(r => r.json()).then(c => (CAT = c));
+  const euro = x => x.toFixed(2).replace(".", ",") + " €";
+  const MEALS = [["fr", "Frühstück"], ["mi", "Mittag"], ["ab", "Abend"], ["sn", "Snacks"]];
+  const WISH = [["quick", "Schnell (bis 20 Min.)"], ["protein", "Viel Eiweiß"], ["sweet", "Auch mal süß"]];
+  const PROTEIN = /tofu|linsen|kichererbsen|soja|bohnen|eier?\b|halloumi|feta|erdnuss|tahini|cashew/i;
+  const planOf = () => { const sh = shop(); if (!sh.plan) sh.plan = { budget: 50, persons: 1, days: 7, meals: ["fr", "ab"], wish: [], must: "" }; return sh.plan; };
+  function typeOfIng(line) {
+    for (const [k, t] of Object.entries(CAT.types)) if (t[6] && new RegExp(t[6], "i").test(line)) return k;
+    return null;
+  }
+  function amountOf(line, t) {
+    const pack = t[2], grams = pack > 30;
+    const m = line.match(/(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)\b/i);
+    if (m) { let v = parseFloat(m[1].replace(",", ".")); if (/^(kg|l)$/i.test(m[2])) v *= 1000; return grams ? v / pack : 1 / pack; }
+    const c = line.match(/^(\d+|½)\s/);
+    if (c) { const n = c[1] === "½" ? .5 : +c[1]; return grams ? .25 * n : n / pack; }
+    return grams ? .25 : 1 / pack;
+  }
+  /* Bedarf eines Rezepts: {typ: Anteil einer Packung} */
+  const NEED = {};
+  function needsOf(r) {
+    if (NEED[r[0]]) return NEED[r[0]];
+    const out = NEED[r[0]] = {};
+    r[3].forEach(i => splitItems(i).forEach(line => { const k = typeOfIng(line); if (!k) return; const t = CAT.types[k]; out[k] = (out[k] || 0) + amountOf(line, t); }));
+    return out;
+  }
+  const productsAt = (store, k) => (CAT.stores[store] && CAT.stores[store][k]) || [];
+  function priceOf(store, k, pick) { const P = productsAt(store, k); const p = P[pick || 0]; return p ? p[3] : CAT.types[k][4]; }
+  function slotPool(slot, p) {
+    const cat = slot === "fr" ? ["fr"] : slot === "sn" ? (p.wish.includes("sweet") ? ["sn", "su"] : ["sn"]) : ["ha"];
+    let R = recipesFor().filter(r => cat.includes(r[5]));
+    if (p.wish.includes("quick")) { const q = R.filter(r => r[1] <= 20); if (q.length >= 2) R = q; }
+    return R;
+  }
+  function mustTypes(p) {
+    const ks = [], free = [];
+    splitItems(p.must || "").forEach(w => {
+      const low = w.toLowerCase();
+      const k = Object.keys(CAT.types).find(k => { const t = CAT.types[k]; return !t[5] && (new RegExp(t[6], "i").test(low) || t[0].toLowerCase().includes(low) || low.includes(t[0].toLowerCase().split(" ")[0])); });
+      if (k && (S.mode === "veggie" || !CAT.types[k][7])) ks.push(k); else free.push(w);
+    });
+    return { ks, free };
+  }
+  function costPlan(store, picks, extra) {
+    const need = {};
+    picks.forEach(r => Object.entries(needsOf(r)).forEach(([k, v]) => need[k] = (need[k] || 0) + v));
+    extra.forEach(k => need[k] = Math.max(need[k] || 0, 1));
+    let sum = 0; const rows = [];
+    Object.entries(need).forEach(([k, v]) => { const t = CAT.types[k]; if (t[5]) { rows.push({ k, n: 0, pantry: true }); return; }
+      const n = Math.max(1, Math.ceil(v - .08)); sum += n * priceOf(store, k); rows.push({ k, n }); });
+    return { sum, rows };
+  }
+  function makePlan() {
+    const p = planOf(), store = shop().store, { ks, free } = mustTypes(p);
+    const slots = MEALS.map(m => m[0]).filter(m => p.meals.includes(m));
+    const cooks = Math.ceil(p.days * p.persons / 2), maxRep = Math.max(2, Math.ceil(cooks / 3));
+    const pools = {}; slots.forEach(s => pools[s] = slotPool(s, p));
+    const hasMust = r => ks.some(k => needsOf(r)[k]) ? 1 : 0;
+    const prot = r => p.wish.includes("protein") && PROTEIN.test(r[3].join(" ")) ? 1 : 0;
+    /* Bewertung: im Budget bleiben zählt am meisten, dann Abwechslung und Wünsche, dann Preis */
+    const judge = picks => {
+      const { sum, rows } = costPlan(store, picks.map(x => x[1]), ks);
+      const variety = slots.reduce((a, s) => a + Math.min(4, new Set(picks.filter(x => x[0] === s).map(x => x[1][0])).size), 0);
+      const wish = picks.reduce((a, x) => a + hasMust(x[1]) + prot(x[1]), 0);
+      const cnt = {}; picks.forEach(x => cnt[x[1][0]] = (cnt[x[1][0]] || 0) + 1);
+      const rep = Object.values(cnt).reduce((a, c) => a + Math.max(0, c - maxRep), 0);
+      const score = (sum <= p.budget ? 1000 : -(sum - p.budget) * 40) - rep * 300 + variety * 6 + wish * 2 - sum;
+      return { score, sum, rows };
+    };
+    let best = null;
+    for (let i = 0; i < 60; i++) {
+      const picks = [];
+      slots.forEach(s => {
+        const pool = pools[s]; if (!pool.length) return;
+        const order = pool.map(r => [r, (1 + 3 * hasMust(r) + 3 * prot(r)) * Math.random()]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+        const lo = Math.min(cooks, Math.ceil(cooks / maxRep)), d = Math.min(order.length, lo + Math.floor(Math.random() * (cooks - lo + 1)));
+        for (let c = 0; c < cooks; c++) picks.push([s, order[c % d]]);
+      });
+      const j = judge(picks);
+      if (!best || j.score > best.score) best = Object.assign(j, { picks });
+    }
+    /* Feinschliff: einzelne Mahlzeiten tauschen, solange es besser wird */
+    for (let pass = 0; pass < 3; pass++) {
+      let better = false;
+      best.picks.forEach((x, idx) => pools[x[0]].forEach(r => {
+        if (r === best.picks[idx][1]) return;
+        const t = best.picks.slice(); t[idx] = [x[0], r];
+        const j = judge(t); if (j.score > best.score + .01) { best = Object.assign(j, { picks: t }); better = true; }
+      }));
+      if (!better) break;
+    }
+    return { sum: best.sum, rows: best.rows, plan: best.picks.map(x => [x[0], x[1][0]]), free };
+  }
+  function applyPlan(res) {
+    const sh = shop(), store = sh.store, p = planOf();
+    sh.lists[store] = listOf().filter(i => !i.plan);
+    const L = sh.lists[store];
+    res.rows.filter(r => !r.pantry).forEach(r => {
+      const t = CAT.types[r.k], P = productsAt(store, r.k), pr = P[0];
+      L.push({ id: Math.random().toString(36).slice(2, 9), plan: true, k: r.k, a: t[1], n: r.n, pick: 0, t: pr ? pr[1] : t[0], brand: pr ? pr[0] : "", pack: pr ? pr[2] : t[3], price: pr ? pr[3] : t[4], date: pr ? pr[4] : "", done: false });
+    });
+    res.free.forEach(w => { const alt = sh.auto ? autoSwap(w, S.mode) : null; L.push({ id: Math.random().toString(36).slice(2, 9), plan: true, t: alt || w, orig: alt ? w : null, done: false }); });
+    p.result = { at: today(), store, sum: res.sum, plan: res.plan, pantry: res.rows.filter(r => r.pantry).map(r => r.k) };
+    save();
+  }
+  function planSheet() {
+    const p = planOf(), sh = shop();
+    sheet(`<h2>Wochen-Einkauf planen</h2><p class="muted">Sag mir Budget und Wünsche. Ich stelle Rezepte für die Woche zusammen und mache daraus deinen Zettel für ${esc(storeOf(sh.store)[1])}, mit Produkten und Preisen.</p>
+      <form id="planF" class="planf">
+        <label class="field">Laden<select id="plStore">${D.STORES.filter(s => s[0] !== "andere" && s[0] !== "markt").map(([k, n]) => `<option value="${k}" ${sh.store === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label class="field"><span>Budget: <b id="plBv">${p.budget} €</b></span><input type="range" id="plBudget" min="15" max="200" step="5" value="${p.budget}"></label>
+        <div class="field">Für wie viele?<div class="seg">${[1, 2, 3, 4].map(n => `<button type="button" data-pp="${n}" aria-selected="${p.persons === n}">${n === 1 ? "Mich" : n}</button>`).join("")}</div></div>
+        <div class="field">Wie viele Tage?<div class="seg">${[3, 5, 7].map(n => `<button type="button" data-pd="${n}" aria-selected="${p.days === n}">${n} Tage</button>`).join("")}</div></div>
+        <div class="field">Welche Mahlzeiten?<div class="chips">${MEALS.map(([k, n]) => `<button type="button" class="chip" data-pm="${k}" aria-pressed="${p.meals.includes(k)}">${n}</button>`).join("")}</div></div>
+        <div class="field">Wünsche<div class="chips">${WISH.map(([k, n]) => `<button type="button" class="chip" data-pw="${k}" aria-pressed="${p.wish.includes(k)}">${n}</button>`).join("")}</div></div>
+        <label class="field">Das soll auf jeden Fall drin sein<input id="plMust" maxlength="160" value="${esc(p.must)}" placeholder="z. B. Tofu, Bananen, Haferdrink"></label>
+        <button class="btn" type="submit">Einkaufszettel erstellen</button>
+        <button class="btn ghost" type="button" data-close>Abbrechen</button></form>`, () => {
+      const seg = (attr, key) => $$(`#modal [${attr}]`).forEach(b => b.onclick = () => { p[key] = +b.getAttribute(attr); $$(`#modal [${attr}]`).forEach(x => x.setAttribute("aria-selected", x === b)); });
+      seg("data-pp", "persons"); seg("data-pd", "days");
+      const multi = (attr, key) => $$(`#modal [${attr}]`).forEach(b => b.onclick = () => { const v = b.getAttribute(attr), on = !p[key].includes(v); p[key] = on ? p[key].concat(v) : p[key].filter(x => x !== v); b.setAttribute("aria-pressed", on); });
+      multi("data-pm", "meals"); multi("data-pw", "wish");
+      const rb = $("#plBudget"); rb.oninput = () => $("#plBv").textContent = rb.value + " €";
+      $("#planF").onsubmit = e => {
+        e.preventDefault();
+        if (!p.meals.length) { toast("Wähle mindestens eine Mahlzeit"); return; }
+        p.budget = +rb.value; p.must = $("#plMust").value.trim(); sh.store = $("#plStore").value;
+        const btn = e.target.querySelector("[type=submit]"); btn.disabled = true; btn.textContent = "Ich plane …";
+        loadCat().then(() => { const res = makePlan(); applyPlan(res); aTab = "liste"; close(); window.scrollTo(0, 0);
+          toast(res.sum <= p.budget ? `Fertig: ${euro(res.sum)} von ${p.budget} €` : `Knapp: ${euro(res.sum)}, etwas über deinem Budget`); })
+          .catch(() => { btn.disabled = false; btn.textContent = "Einkaufszettel erstellen"; toast("Produktdaten nicht geladen. Bist du online?"); });
+      };
+    });
+  }
+  /* Kopf des Zettels: Budget, Summe, Wochenplan */
+  function planCard() {
+    const sh = shop(), p = sh.plan, r = p && p.result;
+    if (!r || r.store !== sh.store) return `<div class="card plancta"><h3>Wochen-Einkauf planen</h3><p class="muted">Budget, Personen und Wünsche angeben, und ich stelle dir Rezepte und einen Zettel mit Produkten und Preisen zusammen.</p><button class="btn" type="button" id="planGo">Jetzt planen</button></div>`;
+    const items = listOf().filter(i => i.plan && i.price), sum = items.reduce((a, i) => a + i.price * i.n, 0), pct = Math.min(100, Math.round(sum / p.budget * 100));
+    const byMeal = MEALS.filter(([k]) => r.plan.some(x => x[0] === k)).map(([k, n]) => { const c = {}; r.plan.filter(x => x[0] === k).forEach(x => c[x[1]] = (c[x[1]] || 0) + 1);
+      return `<p><b>${n}:</b> ${Object.entries(c).map(([t, m]) => esc(t) + (m > 1 ? ` (${m}×)` : "")).join(", ")}</p>`; }).join("");
+    return `<div class="card plancard"><div class="row-sb"><h3>Dein Wochen-Einkauf</h3><b class="${sum > p.budget ? "warn" : ""}">${euro(sum)}</b></div>
+      <div class="bar" role="img" aria-label="${pct} % vom Budget"><i style="width:${pct}%" class="${sum > p.budget ? "over" : ""}"></i></div>
+      <p class="muted small">von ${p.budget} € Budget · ${p.days} Tage · ${p.persons === 1 ? "1 Person" : p.persons + " Personen"} · ${items.filter(i => i.date).length} von ${items.length} Preisen echt (Open Prices), der Rest geschätzt</p>
+      ${sum > p.budget ? `<p class="small warn">Das ist der günstigste Plan, den ich mit diesen Wünschen finde. Mit weniger Tagen oder Mahlzeiten wird es billiger.</p>` : ""}
+      <details class="bk"><summary>Rezepte der Woche</summary>${byMeal}<p class="muted small">Jedes Rezept reicht für 2 Portionen. Die Rezepte findest du unter Wissen → Rezepte.</p></details>
+      ${r.pantry.length ? `<p class="muted small">Hast du da? ${r.pantry.map(k => CAT ? CAT.types[k][0] : k).join(", ")}</p>` : ""}
+      <div class="row2"><button class="btn small ghost" type="button" id="planAgain">Neu mischen</button><button class="btn small ghost" type="button" id="planGo">Anpassen</button></div></div>`;
+  }
+  function bindPlan() {
+    const on = (id, f) => { const el = $("#" + id); if (el) el.onclick = f; };
+    on("planGo", () => loadCat().then(planSheet).catch(() => toast("Produktdaten nicht geladen. Bist du online?")));
+    on("planAgain", () => loadCat().then(() => { const res = makePlan(); applyPlan(res); render(); toast(`Neu gemischt: ${euro(res.sum)}`); }));
+    $$("[data-alt]").forEach(b => b.onclick = () => loadCat().then(() => {
+      const i = listOf().find(x => x.id === b.dataset.alt); if (!i) return; const P = productsAt(shop().store, i.k); if (P.length < 2) return;
+      i.pick = ((i.pick || 0) + 1) % P.length; const pr = P[i.pick]; Object.assign(i, { t: pr[1], brand: pr[0], pack: pr[2], price: pr[3], date: pr[4] }); save(); const y = window.scrollY; render(); window.scrollTo(0, y); }));
+    if (!CAT && shop().plan && shop().plan.result) loadCat().catch(() => {});
   }
 
   /* ---------- Sicherung ---------- */

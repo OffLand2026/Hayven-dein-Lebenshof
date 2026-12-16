@@ -282,3 +282,18 @@ details.bk>*+*{margin-top:8px}
 .place span:last-child{display:grid}
 .place small{color:var(--mute)}
 .nav button{font-size:11.5px}
+
+/* v0.7: Wochen-Einkauf */
+.planf{display:grid;gap:14px}
+.planf .field{display:grid;gap:6px;font-weight:700}
+.planf select{font:inherit;font-size:16px;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink)}
+.planf input[type=range]{width:100%;accent-color:var(--grass2);min-height:44px}
+.plancard,.plancta{background:linear-gradient(160deg,var(--soft),var(--panel))}
+.row-sb{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.row-sb h3{margin:0}.row-sb b{font:700 22px Fredoka,Nunito,sans-serif}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--grass2);border-radius:99px}
+.bar i.over{background:var(--acc)}
+.brand{color:var(--grass2);font-weight:800}
+.cntx{display:inline-block;background:var(--soft);border-radius:8px;padding:0 6px;font-size:14px}
+.plancard details p{margin:4px 0}
