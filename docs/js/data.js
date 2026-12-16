@@ -250,5 +250,16 @@
   /* Einstieg: Zahlen weltweit (FAO; Fische: Schätzung fishcount.org.uk) */
   const WORLD = [["über 80 Milliarden", "Landtiere werden jedes Jahr für unser Essen geschlachtet."], ["geschätzt über eine Billion", "Fische werden jedes Jahr gefangen oder gezüchtet."]];
 
-  window.HAYVEN_DATA = { WHY, START, DYK, SOON, SOON_SRC, WORLD, SAVED, PER_DAY, ART, NAMES, TRAITS, STORY, CH_AT, CH_T, HARD, KNOW, SWAPS, RECIPES, COMFORT };
+
+  /* Umwelt: Ersparnis pro Tag gegenüber einer Ernährung mit mittlerem Fleischanteil (50–99 g Fleisch am Tag).
+     Scarborough u. a. 2023, Nature Food, 55.504 Menschen in Großbritannien: mittlerer Fleischanteil 7,04 kg CO2e
+     und etwa 780 l Wasser am Tag, vegetarisch 4,16 kg und 530 l, vegan 2,47 kg und 410 l. */
+  const ENV = {
+    co2: { vegan: 7.04 - 2.47, veggie: 7.04 - 4.16 },      // kg CO2-Äquivalente pro Tag
+    water: { vegan: 780 - 410, veggie: 780 - 530 },         // Liter Wasser pro Tag (landwirtschaftliche Entnahme)
+    src: "CO₂ und Wasser: Scarborough u. a. (2023), Nature Food, Ernährungsdaten von 55.504 Menschen in Großbritannien, verglichen mit einer Ernährung mit 50 bis 99 g Fleisch am Tag. CO₂ als CO₂-Äquivalente, Wasser als Entnahme für die Landwirtschaft.",
+    car: 0.15,    // kg CO2 pro Autokilometer (Mittelklasse-Benziner, etwa)
+    tub: 150      // Liter pro Badewanne
+  };
+  window.HAYVEN_DATA = { ENV, WHY, START, DYK, SOON, SOON_SRC, WORLD, SAVED, PER_DAY, ART, NAMES, TRAITS, STORY, CH_AT, CH_T, HARD, KNOW, SWAPS, RECIPES, COMFORT };
 })();
