@@ -1,78 +1,116 @@
-/* Hayven – dein Lebenshof. Eine Web-App ohne Framework, wie OffLand.
+/* Hayven – dein Lebenshof. Eine Web-App ohne Framework.
    Zustand liegt in localStorage (Schlüssel hayven-v1). */
 (function () {
   "use strict";
   const D = window.HAYVEN_DATA;
   const LS = "hayven-v1";
+  const MAX_PRE = 30;                               // so viele Tiere ziehen beim Start höchstens auf einmal ein
   const $ = s => document.querySelector(s);
+  const $$ = s => document.querySelectorAll(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const uid = () => Math.random().toString(36).slice(2, 9);
+  const reduce = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ---------- Datum (lokal, nie UTC) ---------- */
   const pad = n => String(n).padStart(2, "0");
   const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
   const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d); };
+  const diff = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
   let offset = 0;                                   // Testmodus: Tage vorspulen
   const today = () => addDays(ymd(new Date()), offset);
   const fmt = s => { const d = parse(s); return pad(d.getDate()) + "." + pad(d.getMonth() + 1) + "." + d.getFullYear(); };
 
   /* ---------- Zustand ---------- */
-  const fresh = () => ({ v: 1, setup: false, mode: "vegan", farm: "Mein Hof", start: null, days: [], prog: 0, animals: [], comfort: null, test: false, offset: 0, seenKnow: [] });
+  const fresh = () => ({ v: 2, setup: false, path: "bin", mode: "vegan", farm: "Mein Hof", since: null, pre: 0, preDays: 0, start: null,
+    days: [], prog: 0, animals: [], comfort: null, test: false, offset: 0, tasks: [], dyk: {} });
   let S = load();
-  function load() { try { const t = localStorage.getItem(LS); if (t) { const s = JSON.parse(t); if (s && s.v === 1) return Object.assign(fresh(), s); } } catch (e) {} return fresh(); }
+  function load() {
+    try {
+      const t = localStorage.getItem(LS);
+      if (t) {
+        const s = JSON.parse(t);
+        if (s && s.v === 1) { s.v = 2; s.path = "bin"; (s.days || []).forEach(d => { if (d.f == null) d.f = d.res === "ja" ? 1 : d.res === "fast" ? .5 : 0; }); }
+        if (s && s.v === 2) return Object.assign(fresh(), s);
+      }
+    } catch (e) {}
+    return fresh();
+  }
   function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
   offset = S.offset || 0;
 
   /* ---------- Abgeleitete Werte ---------- */
-  const rate = () => D.PER_DAY[S.mode];
+  const rate = m => D.PER_DAY[m || S.mode];
+  const yearOf = m => D.SAVED[m || S.mode].reduce((s, [, v]) => s + v, 0);
+  const wayWord = m => (m || S.mode) === "vegan" ? "vegan" : "vegetarisch";
+  const Cap = s => s[0].toUpperCase() + s.slice(1);
   const todayEntry = () => S.days.find(d => d.day === today());
-  const goodDays = () => S.days.filter(d => d.res !== "nein").length;
-  const saved = () => S.days.reduce((a, d) => a + (d.res === "ja" ? 1 : d.res === "fast" ? .5 : 0) * D.PER_DAY[d.mode || S.mode], 0);
-  const dayNo = () => S.start ? Math.max(1, Math.round((parse(today()) - parse(S.start)) / 864e5) + 1) : 1;
-  const streak = () => { let n = 0, d = todayEntry() ? today() : addDays(today(), -1);
-    for (;;) { const e = S.days.find(x => x.day === d); if (!e || e.res === "nein") break; n++; d = addDays(d, -1); } return n; };
+  const goodDays = () => S.preDays + S.days.filter(d => d.f > 0).length;
+  const saved = () => S.pre + S.days.reduce((a, d) => a + d.f * rate(d.mode), 0);
+  const dayNo = () => S.start ? Math.max(1, diff(S.start, today()) + 1) : 1;
+  const streak = () => {
+    let n = 0, d = todayEntry() ? today() : addDays(today(), -1);
+    for (;;) { const e = S.days.find(x => x.day === d); if (!e) { if (S.preDays && d < S.start) n += S.preDays; break; } if (!(e.f > 0)) break; n++; d = addDays(d, -1); }
+    return n;
+  };
   const chOpen = a => D.CH_AT.filter(t => a.good >= t).length;
   const friendOf = a => { let f = S.animals.find(x => x.id === a.friend); if (!f) f = S.animals.find(x => x.id !== a.id); return f ? f.n : "der alte Hofhund vom Nachbarn"; };
   const storyOf = a => D.STORY[a.art][a.var % D.STORY[a.art].length].map(t => t.replaceAll("{n}", a.n).replaceAll("{o}", friendOf(a)));
-  const num = x => x >= 10 ? String(Math.round(x)) : x >= 1 ? x.toFixed(1).replace(".", ",") : x.toFixed(2).replace(".", ",");
+  const num = x => x >= 10 ? Math.round(x).toLocaleString("de-DE") : x >= 1 ? x.toFixed(1).replace(".", ",") : x.toFixed(2).replace(".", ",");
+  const steps = () => D.START.filter(s => s[3] === "both" || s[3] === S.mode);
 
   /* ---------- Tiere zeichnen ---------- */
   const art = (a, x, y, sc, cls) => `<g transform="translate(${x} ${y}) scale(${sc})"><g class="${cls || "bob"}" style="animation-delay:${(a.id.charCodeAt(0) % 7) * .3}s">${D.ART[a.art].svg(a.col)}</g></g>`;
   const pic = (a, w) => `<svg viewBox="${D.ART[a.art].vb}" width="${w}" height="${Math.round(w * .78)}" aria-hidden="true">${D.ART[a.art].svg(a.col)}</svg>`;
 
   /* ---------- Einzug ---------- */
-  function newAnimal() {
+  function newAnimal(born) {
     const pool = Object.keys(D.ART).filter(k => D.ART[k].way === "both" || D.ART[k].way === S.mode);
     let r = Math.random() * pool.reduce((s, k) => s + D.ART[k].w, 0), k = pool[0];
     for (const p of pool) { r -= D.ART[p].w; if (r <= 0) { k = p; break; } }
     const used = new Set(S.animals.map(a => a.n));
     const free = D.NAMES[k].filter(n => !used.has(n));
-    const others = S.animals.filter(a => a.art !== "fisch" || k === "fisch");
     const a = { id: uid(), art: k, n: free.length ? pick(free) : pick(D.NAMES[k]) + " " + (S.animals.length + 1), trait: pick(D.TRAITS),
-      col: pick(D.ART[k].cols), var: Math.floor(Math.random() * D.STORY[k].length), born: today(), good: 0, friend: others.length ? pick(others).id : null };
+      col: pick(D.ART[k].cols), var: Math.floor(Math.random() * D.STORY[k].length), born: born || today(), good: 0, friend: S.animals.length ? pick(S.animals).id : null };
+    if (born) a.good = Math.max(0, diff(born, today()));
     S.animals.push(a);
     return a;
+  }
+
+  /* Schon vegan/vegetarisch seit …: verschonte Tiere nachtragen, die letzten ziehen auf den Hof */
+  function applySince(since) {
+    const days = Math.max(0, diff(since, today()));
+    S.since = since; S.preDays = days; S.pre = days * rate();
+    const want = Math.min(MAX_PRE, Math.floor(S.pre));
+    const have = S.animals.filter(a => a.pre).length;
+    const made = [];
+    for (let i = have; i < want; i++) {
+      const back = Math.round(days * (1 - (i + 1) / (want + 1)));      // gleichmäßig über die Zeit verteilt
+      const a = newAnimal(addDays(today(), -back)); a.pre = true; made.push(a);
+    }
+    S.animals.sort((x, y) => x.born < y.born ? -1 : x.born > y.born ? 1 : 0);
+    S.prog = S.pre % 1;
+    return made;
   }
 
   /* ---------- Szene ---------- */
   const LAND = [[120, 296], [240, 318], [350, 300], [180, 368], [300, 372], [410, 352], [70, 350], [400, 404], [290, 278], [190, 282], [60, 300], [120, 400]];
   const POND = [[470, 318], [520, 326], [495, 340], [548, 310], [452, 332], [512, 304], [538, 340], [478, 300], [560, 326], [500, 316]];
+  const BARN = name => `<g transform="translate(40 118)"><path d="M0 80V30L55 0l55 30v50z" fill="#d1553c"/><path d="M0 80V30L55 0v80z" fill="#b8452f"/><path d="M-6 32L55-4l61 36" stroke="#fff" stroke-width="5" fill="none"/><rect x="38" y="40" width="34" height="40" fill="#5c2117"/><g class="gate"><g class="gl"><rect x="38" y="40" width="17" height="40" fill="#8f3324"/><path d="M38 40l17 40M55 40L38 80" stroke="#fff" stroke-width="2.5"/></g><g class="gr"><rect x="55" y="40" width="17" height="40" fill="#8f3324"/><path d="M55 40l17 40M72 40L55 80" stroke="#fff" stroke-width="2.5"/></g></g><rect x="20" y="-14" width="70" height="16" rx="4" fill="#fff"/><text x="55" y="-2" text-anchor="middle" font-size="11" font-weight="800" fill="#8f3324" font-family="Nunito, sans-serif">${esc(name.slice(0, 14))}</text></g>`;
+  const HILLS = night => `<path d="M0 220q160-60 320-20t320-10v250H0z" fill="${night ? "#4f7a3a" : "#a8d880"}"/><path d="M0 240q200-40 360 0t280-6v206H0z" fill="${night ? "#3f6a2e" : "#7cbf55"}"/>`;
+  const FENCE = `<g stroke="#c49a6c" stroke-width="5" stroke-linecap="round" opacity=".9"><path d="M0 392h250"/><path d="M0 412h250"/><path d="M20 382v40M90 382v40M160 382v40M230 382v40"/></g>`;
+  const POND_SVG = `<ellipse cx="505" cy="322" rx="100" ry="36" fill="#5fb6d6"/><ellipse cx="495" cy="314" rx="70" ry="18" fill="#86cfe6"/>`;
   function scene() {
     const land = S.animals.filter(a => a.art !== "fisch"), fish = S.animals.filter(a => a.art === "fisch");
-    const night = new Date().getHours() >= 20 || new Date().getHours() < 6;
+    const h = new Date().getHours(), night = h >= 20 || h < 6;
     return `<svg viewBox="0 0 640 440" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(S.farm)} mit ${S.animals.length} Tieren">
       <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${night ? "#1d2c4f" : "#9fd8f0"}"/><stop offset="1" stop-color="${night ? "#3d5584" : "#e6f6fb"}"/></linearGradient></defs>
       <rect width="640" height="440" fill="url(#sky)"/>
-      ${night ? `<circle cx="540" cy="70" r="30" fill="#f4f1e6"/><circle cx="552" cy="62" r="28" fill="#1d2c4f"/>` : `<circle cx="540" cy="76" r="40" fill="#ffc94a"/><g fill="#fff" opacity=".85"><ellipse cx="120" cy="86" rx="46" ry="16"/><ellipse cx="150" cy="74" rx="30" ry="16"/><ellipse cx="380" cy="58" rx="38" ry="12"/></g>`}
-      <path d="M0 220q160-60 320-20t320-10v250H0z" fill="${night ? "#4f7a3a" : "#a8d880"}"/>
-      <path d="M0 240q200-40 360 0t280-6v206H0z" fill="${night ? "#3f6a2e" : "#7cbf55"}"/>
-      <g transform="translate(40 118)"><path d="M0 80V30L55 0l55 30v50z" fill="#d1553c"/><path d="M-6 32L55-4l61 36" stroke="#fff" stroke-width="5" fill="none"/><rect x="38" y="40" width="34" height="40" fill="#8f3324"/><path d="M38 40l34 40M72 40L38 80" stroke="#fff" stroke-width="3"/><rect x="20" y="-14" width="70" height="16" rx="4" fill="#fff"/><text x="55" y="-2" text-anchor="middle" font-size="11" font-weight="800" fill="#8f3324" font-family="Nunito, sans-serif">${esc(S.farm.slice(0, 14))}</text></g>
-      <g stroke="#c49a6c" stroke-width="5" stroke-linecap="round" opacity=".9"><path d="M0 392h250"/><path d="M0 412h250"/><path d="M20 382v40M90 382v40M160 382v40M230 382v40"/></g>
-      <ellipse cx="505" cy="322" rx="100" ry="36" fill="#5fb6d6"/><ellipse cx="495" cy="314" rx="70" ry="18" fill="#86cfe6"/>
+      ${night ? `<circle cx="540" cy="70" r="30" fill="#f4f1e6"/><circle cx="552" cy="62" r="28" fill="#1d2c4f"/>` : `<circle cx="540" cy="76" r="40" fill="#ffc94a"/><g fill="#fff" opacity=".85" class="drift"><ellipse cx="120" cy="86" rx="46" ry="16"/><ellipse cx="150" cy="74" rx="30" ry="16"/><ellipse cx="380" cy="58" rx="38" ry="12"/></g>`}
+      ${HILLS(night)}${BARN(S.farm)}${FENCE}${POND_SVG}
       ${fish.slice(-POND.length).map((a, i) => art(a, POND[i][0], POND[i][1], 1.5, "swim")).join("")}
-      ${land.slice(-LAND.length).sort((a, b) => 0).map((a, i) => ({ a, p: LAND[i] })).sort((x, y) => x.p[1] - y.p[1]).map(({ a, p }) => `<g data-ani="${a.id}" role="button" aria-label="${esc(a.n)}" class="tap">${art(a, p[0], p[1], 1.6)}</g>`).join("")}
+      ${land.slice(-LAND.length).map((a, i) => ({ a, p: LAND[i] })).sort((x, y) => x.p[1] - y.p[1]).map(({ a, p }) => `<g data-ani="${a.id}" role="button" aria-label="${esc(a.n)}" class="tap">${art(a, p[0], p[1], 1.6)}</g>`).join("")}
       ${S.animals.length === 0 ? `<text x="320" y="300" text-anchor="middle" font-size="18" font-weight="800" fill="#fff" font-family="Nunito, sans-serif">Dein Hof wartet auf das erste Tier</text>` : ""}
     </svg>`;
   }
@@ -80,30 +118,43 @@
   /* ---------- Ansichten ---------- */
   let tab = "hof", kTab = "wissen", kFilter = "all";
   function render() {
-    if (!S.setup) return onboarding();
+    if (!S.setup) return onboarding("story");
     $("#nav").hidden = false;
-    document.querySelectorAll("#nav [data-tab]").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
+    document.body.classList.remove("dark-intro");
+    $$("#nav [data-tab]").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
     $("#view").innerHTML = tab === "hof" ? viewHof() : tab === "tiere" ? viewTiere() : tab === "wissen" ? viewWissen() : viewMehr();
     bind();
+  }
+
+  function startCard() {
+    if (S.path !== "werden") return "";
+    const L = steps(), i = Math.min(dayNo(), L.length) - 1, st = L[i], done = S.tasks.includes(i);
+    if (dayNo() > L.length) return `<div class="card start"><p class="eyebrow">Dein Start ist geschafft</p><h3>${L.length} Tage liegen hinter dir</h3><p>Fühlt es sich schon nach Alltag an? Dann stell um, und Hayven zählt ab jetzt jeden Tag als ganzen ${wayWord()}en Tag.</p><button class="btn" type="button" id="becomeBin">Ich lebe jetzt ${wayWord()}</button><button class="btn ghost" type="button" id="moreStart">Noch eine Runde üben</button></div>`;
+    return `<div class="card start"><div class="row"><p class="eyebrow">Dein ${S.mode === "vegan" ? "Vegan" : "Veggie"}-Start · Tag ${i + 1} von ${L.length}</p><span class="muted small">${S.tasks.length} erledigt</span></div>
+      <div class="dots" aria-hidden="true">${L.map((_, j) => `<i class="${S.tasks.includes(j) ? "on" : j === i ? "now" : ""}"></i>`).join("")}</div>
+      <h3>${esc(st[0])}</h3><p>${esc(st[1])}</p>
+      <button type="button" class="task" id="task" aria-pressed="${done}"><span class="box">${done ? "✓" : ""}</span><span>${esc(st[2])}</span></button></div>`;
   }
 
   function viewHof() {
     const e = todayEntry(), left = Math.max(1, Math.ceil((1 - S.prog) / rate()));
     const k = dailyKnow();
     const c = S.comfort && S.comfort.day === today() ? S.animals.find(a => a.id === S.comfort.id) : null;
-    return `<header class="top"><div><p class="eyebrow">${esc(S.farm)} · Tag ${dayNo()}</p><h1>${S.animals.length} ${S.animals.length === 1 ? "Tier lebt" : "Tiere leben"} auf deinem Hof</h1></div></header>
+    const sub = S.path === "bin" && S.since && S.since < S.start ? Cap(wayWord()) + " seit " + fmt(S.since) : "Tag " + dayNo();
+    return `<header class="top"><div><p class="eyebrow">${esc(S.farm)} · ${sub}</p><h1>${S.animals.length} ${S.animals.length === 1 ? "Tier lebt" : "Tiere leben"} auf deinem Hof</h1></div></header>
     <div class="scene" id="scene">${scene()}</div>
     <div class="stats">
       <div><b>${num(saved())}</b><span>Tiere verschont</span></div>
-      <div><b>${goodDays()}</b><span>gute Tage</span></div>
-      <div><b>${streak()}</b><span>in Folge</span></div>
+      <div><b>${goodDays().toLocaleString("de-DE")}</b><span>gute Tage</span></div>
+      <div><b>${streak().toLocaleString("de-DE")}</b><span>in Folge</span></div>
     </div>
     ${c ? `<div class="card comfort">${pic(c, 56)}<p>${esc(pick(D.COMFORT).replaceAll("{n}", c.n))}</p></div>` : ""}
+    ${startCard()}
     <div class="card">
       <div class="row"><h2>Nächstes Tier</h2><span class="muted">${Math.round(S.prog * 100)} %</span></div>
       <div class="bar"><i style="width:${Math.round(S.prog * 100)}%"></i></div>
       <p class="muted">Noch etwa ${left} gute ${left === 1 ? "Tag" : "Tage"}, dann zieht ein Tier ein.</p>
-      ${e ? `<p class="done">Heute eingetragen: ${e.res === "ja" ? "geschafft" : e.res === "fast" ? "fast geschafft" : "heute nicht"}.${S.test ? "" : " Bis morgen!"}</p>` : ""}
+      ${e ? `<p class="done">Heute eingetragen: ${e.f >= 1 ? "geschafft" : e.f > 0 ? (S.path === "werden" ? Math.round(e.f * 3) + " von 3 Mahlzeiten" : "fast geschafft") : "heute nicht"}.${S.test ? "" : " Bis morgen!"}</p>` : ""}
       ${!e || S.test ? `<button class="btn" id="checkin" type="button">${e ? "Nächsten Tag eintragen (Test)" : "Abendrunde: Wie war dein Tag?"}</button>` : ""}
     </div>
     ${k ? `<div class="card know"><p class="eyebrow">Wissen für heute</p><h3>${esc(k[2])}</h3><p>${esc(k[3])}</p></div>` : ""}`;
@@ -115,18 +166,33 @@
 
   function viewTiere() {
     if (!S.animals.length) return `<header class="top"><h1>Deine Tiere</h1></header><p class="muted">Noch niemand da. Nach deiner ersten Abendrunde zieht das erste Tier ein.</p>`;
-    const L = S.animals.slice().reverse();
+    const L = S.animals.slice().reverse(), pre = S.animals.filter(a => a.pre).length, more = Math.floor(S.pre) - pre;
     return `<header class="top"><h1>Deine Tiere</h1><p class="muted">${S.animals.length} Tiere · tippe eins an, um seine Geschichte zu lesen</p></header>
+    ${more > 0 ? `<div class="card soft"><p>Seit ${fmt(S.since)} hast du etwa ${num(S.pre)} Tiere verschont. ${pre} von ihnen leben stellvertretend auf deinem Hof, die anderen ${more.toLocaleString("de-DE")} leben irgendwo da draußen weiter.</p></div>` : ""}
     <div class="grid">${L.map(a => { const o = chOpen(a); return `<button type="button" class="ani" data-ani="${a.id}" id="ani-${a.id}">${pic(a, 84)}<b>${esc(a.n)}</b><span class="muted">${esc(D.ART[a.art].n)} · ${esc(a.trait)}</span><span class="hearts" aria-label="${o} von 5 Kapiteln">${"♥".repeat(o)}${"♡".repeat(5 - o)}</span></button>`; }).join("")}</div>`;
   }
 
+  const ANS = { vegan: ["Vegan", "ok"], veggie: ["Vegetarisch, aber nicht vegan", "mid"], nein: ["Nicht vegetarisch", "no"], oft: ["Kommt auf die Sorte an", "mid"] };
   function viewWissen() {
-    const seg = `<div class="seg" role="tablist">${[["wissen", "Wissen"], ["ersatz", "Ersatz"], ["rezepte", "Rezepte"]].map(([k, n]) => `<button type="button" role="tab" id="kt-${k}" data-kt="${k}" aria-selected="${kTab === k}">${n}</button>`).join("")}</div>`;
+    const T = [["wissen", "Wissen"], ["dyk", "Wusstest du?"], ["bald", "Bald neu"], ["ersatz", "Ersatz"], ["rezepte", "Rezepte"]];
+    const seg = `<div class="tabs" role="tablist">${T.map(([k, n]) => `<button type="button" role="tab" id="kt-${k}" data-kt="${k}" aria-selected="${kTab === k}">${n}</button>`).join("")}</div>`;
     let body = "";
     if (kTab === "wissen") {
       body = `<div class="chips">${[["all", "Alle"], ["tiere", "Tiere"], ["naehr", "Nährstoffe"], ["alltag", "Alltag"]].map(([k, n]) => `<button type="button" class="chip" id="kf-${k}" data-kf="${k}" aria-pressed="${kFilter === k}">${n}</button>`).join("")}</div>
+      <div class="card soft"><h3>Warum ist vegan kaum mehr als vegetarisch?</h3><p>${esc(D.WHY.count)}</p><p>${esc(D.WHY.time)}</p></div>
       <div class="list">${D.KNOW.filter(k => (k[1] === "both" || k[1] === S.mode) && (kFilter === "all" || k[0] === kFilter)).map(k => `<div class="card"><p class="eyebrow">${{ tiere: "Tiere", naehr: "Nährstoffe", alltag: "Alltag" }[k[0]]}</p><h3>${esc(k[2])}</h3><p>${esc(k[3])}</p></div>`).join("")}</div>
       <p class="muted small">Die Nährstoff-Karten orientieren sich an der Deutschen Gesellschaft für Ernährung. Bei gesundheitlichen Fragen hol dir bitte ärztlichen Rat.</p>`;
+    } else if (kTab === "dyk") {
+      const n = Object.keys(S.dyk).length, ok = Object.values(S.dyk).filter(Boolean).length;
+      body = `<p class="muted">Bei diesen Lebensmitteln und Getränken weiß man es oft nicht. Tipp auf deine Vermutung.${n ? ` Bisher ${ok} von ${n} richtig.` : ""}</p>
+      <div class="list">${D.DYK.map((d, i) => { const g = S.dyk[d[0]]; const a = ANS[d[1]];
+        return `<div class="card dyk" id="dyk-${i}"><h3>${esc(d[0])}</h3>${g === undefined ? `<div class="chips">${[["vegan", "Vegan"], ["veggie", "Vegetarisch"], ["nein", "Weder noch"]].map(([k, t]) => `<button type="button" class="chip" id="dyk-${i}-${k}" data-dyk="${i}" data-g="${k}">${t}</button>`).join("")}</div>`
+          : `<p class="ans ${a[1]}"><b>${a[0]}</b>${d[1] === "oft" ? "" : g ? " · richtig!" : " · knapp daneben"}</p><p>${esc(d[2])}</p>`}</div>`; }).join("")}</div>
+      ${n ? `<button class="btn ghost" type="button" id="dykReset">Quiz neu starten</button>` : ""}`;
+    } else if (kTab === "bald") {
+      body = `<p class="muted">Angekündigte Neuheiten, die bald in den Handel kommen sollen.</p>
+      <div class="list">${D.SOON.filter(s => s[3] === "vegan" || S.mode === "veggie").map(s => `<div class="card soon"><div class="row"><p class="eyebrow">${esc(s[1])}</p><span class="tag">${esc(s[2])}</span></div><h3>${esc(s[0])}</h3><p class="muted">${esc(s[4])}</p></div>`).join("")}</div>
+      <p class="muted small">${esc(D.SOON_SRC)}</p>`;
     } else if (kTab === "ersatz") {
       body = `<div class="list">${D.SWAPS.filter(s => s[3] === "both" || S.mode === "vegan").map(s => `<div class="card swap"><p class="eyebrow">Statt ${esc(s[0])}</p><h3>${esc(s[1])}</h3><p class="muted">${esc(s[2])}</p></div>`).join("")}</div>`;
     } else {
@@ -136,31 +202,43 @@
   }
 
   function viewMehr() {
-    const y = D.SAVED[S.mode].reduce((s, [, v]) => s + v, 0);
+    const y = yearOf();
     return `<header class="top"><h1>Mehr</h1></header>
     <div class="card"><h3>Dein Weg</h3><div class="seg">${[["vegan", "Vegan"], ["veggie", "Vegetarisch"]].map(([k, n]) => `<button type="button" id="mode-${k}" data-mode="${k}" aria-selected="${S.mode === k}">${n}</button>`).join("")}</div>
-      <p class="muted">Etwa ${y} Tiere im Jahr, ${num(y / 52)} pro Woche, ${num(y / 365)} pro Tag. Weltweiter Durchschnitt laut Animal Charity Evaluators.</p></div>
+      <p class="muted">Etwa ${y} Tiere im Jahr, ${num(y / 52)} pro Woche, ${num(y / 365)} pro Tag.</p>
+      <div class="seg">${[["bin", "Ich lebe schon so"], ["werden", "Ich fange gerade an"]].map(([k, n]) => `<button type="button" id="path-${k}" data-path="${k}" aria-selected="${S.path === k}">${n}</button>`).join("")}</div>
+      ${S.path === "bin" ? `<form id="sinceF" class="inline end"><label class="field grow" for="sinceIn">Seit wann?<input type="date" id="sinceIn" max="${today()}" value="${S.since || today()}"></label><button class="btn small" type="submit">Speichern</button></form><p class="muted small">Ein früheres Datum holt weitere Tiere auf deinen Hof. Tiere, die schon da sind, bleiben.</p>` : ""}</div>
     <div class="card"><h3>Name deines Hofs</h3><form id="farmF" class="inline"><input id="farmName" maxlength="24" value="${esc(S.farm)}" aria-label="Name deines Hofs"><button class="btn small" type="submit">Speichern</button></form></div>
+    <div class="card"><h3>Einstieg noch einmal ansehen</h3><button class="btn ghost" type="button" id="replay">Einstieg abspielen</button></div>
     <div class="card"><h3>Testmodus</h3><p class="muted">Mehrere Tage hintereinander eintragen, um Einzüge und Kapitel auszuprobieren.</p>
       <label class="toggle"><input type="checkbox" id="testT" ${S.test ? "checked" : ""}> Testmodus an</label></div>
     <div class="card"><h3>Neu anfangen</h3><p class="muted">Löscht deinen Hof mit allen Tieren auf diesem Gerät.</p><button class="btn ghost" type="button" id="reset">Hof zurücksetzen</button><div id="resetAsk" hidden><p><b>Wirklich alles löschen?</b></p><div class="row2"><button class="btn danger" type="button" id="resetYes">Ja, löschen</button><button class="btn ghost" type="button" id="resetNo">Abbrechen</button></div></div></div>
-    <p class="muted small">Hayven · Zahlen: Animal Charity Evaluators (2021), Durchschnitt weltweit, nur Wirbeltiere. Schätzungen reichen je nach Methode von etwa 37 bis 200 Tieren im Jahr.</p>`;
+    <p class="muted small">Hayven · Zahlen: Animal Charity Evaluators (2021), weltweiter Durchschnitt, nur Wirbeltiere: etwa 105 Tiere im Jahr bei rein pflanzlicher Ernährung. Für vegetarisch sind Legehennen, Küken und anteilig Milchkühe abgezogen. Schätzungen reichen je nach Methode von etwa 37 bis 200 Tieren im Jahr.</p>`;
   }
 
   /* ---------- Bedienung ---------- */
   function bind() {
-    document.querySelectorAll("[data-ani]").forEach(b => b.onclick = () => animalSheet(b.dataset.ani));
-    const ci = $("#checkin"); if (ci) ci.onclick = checkinSheet;
-    document.querySelectorAll("[data-kt]").forEach(b => b.onclick = () => { kTab = b.dataset.kt; render(); });
-    document.querySelectorAll("[data-kf]").forEach(b => b.onclick = () => { kFilter = b.dataset.kf; render(); });
-    document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => { S.mode = b.dataset.mode; save(); render(); toast(S.mode === "vegan" ? "Weg: vegan" : "Weg: vegetarisch"); });
+    $$("[data-ani]").forEach(b => b.onclick = () => animalSheet(b.dataset.ani));
+    const on = (id, f) => { const el = $("#" + id); if (el) el.onclick = f; };
+    on("checkin", checkinSheet);
+    $$("[data-kt]").forEach(b => b.onclick = () => { kTab = b.dataset.kt; render(); });
+    $$("[data-kf]").forEach(b => b.onclick = () => { kFilter = b.dataset.kf; render(); });
+    $$("[data-dyk]").forEach(b => b.onclick = () => { const d = D.DYK[+b.dataset.dyk]; S.dyk[d[0]] = d[1] === "oft" || b.dataset.g === d[1]; save(); const y = window.scrollY; render(); window.scrollTo(0, y); });
+    on("dykReset", () => { S.dyk = {}; save(); render(); });
+    $$("[data-mode]").forEach(b => b.onclick = () => { S.mode = b.dataset.mode; save(); render(); toast("Weg: " + wayWord()); });
+    $$("[data-path]").forEach(b => b.onclick = () => { if (S.path === b.dataset.path) return; S.path = b.dataset.path; if (S.path === "werden") { S.start = today(); S.tasks = []; } else if (!S.since) S.since = today(); save(); render(); });
+    on("task", () => { const i = Math.min(dayNo(), steps().length) - 1; S.tasks = S.tasks.includes(i) ? S.tasks.filter(x => x !== i) : S.tasks.concat(i); save(); render(); if (S.tasks.includes(i)) toast("Super, erledigt!"); });
+    on("becomeBin", () => { S.path = "bin"; S.since = S.since || S.start; save(); render(); toast("Willkommen auf deinem neuen Weg!"); });
+    on("moreStart", () => { S.start = today(); S.tasks = []; save(); render(); });
+    on("replay", () => onboarding("story", true));
     const f = $("#farmF"); if (f) f.onsubmit = e => { e.preventDefault(); const v = $("#farmName").value.trim(); if (v) { S.farm = v; save(); toast("Gespeichert"); } };
+    const sf = $("#sinceF"); if (sf) sf.onsubmit = e => { e.preventDefault(); const v = $("#sinceIn").value; if (!v || v > today()) return; const made = applySince(v); save(); render(); toast(made.length ? made.length + " Tiere sind neu eingezogen" : "Gespeichert"); };
     const t = $("#testT"); if (t) t.onchange = () => { S.test = t.checked; save(); };
-    const r = $("#reset"); if (r) r.onclick = () => { $("#resetAsk").hidden = false; r.hidden = true; };
-    const ry = $("#resetYes"); if (ry) ry.onclick = () => { S = fresh(); offset = 0; save(); tab = "hof"; render(); };
-    const rn = $("#resetNo"); if (rn) rn.onclick = () => { $("#resetAsk").hidden = true; $("#reset").hidden = false; };
+    on("reset", () => { $("#resetAsk").hidden = false; $("#reset").hidden = true; });
+    on("resetYes", () => { S = fresh(); offset = 0; save(); tab = "hof"; render(); });
+    on("resetNo", () => { $("#resetAsk").hidden = true; $("#reset").hidden = false; });
   }
-  document.querySelectorAll("#nav [data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
+  $$("#nav [data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
 
   /* ---------- Blätter (Modal) ---------- */
   function sheet(html, after) {
@@ -175,53 +253,62 @@
   function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2200); }
 
   function checkinSheet() {
-    let res = null, hard = null;
-    const H = D.HARD[S.mode];
-    sheet(`<p class="eyebrow">Abendrunde · Tag ${dayNo()}</p><h2>Hast du heute ${S.mode === "vegan" ? "vegan" : "vegetarisch"} gegessen?</h2>
-      <div class="opts">${[["ja", "Ja, geschafft"], ["fast", "Fast, eine Ausnahme"], ["nein", "Heute nicht"]].map(([k, n]) => `<button type="button" class="opt" id="res-${k}" data-res="${k}" aria-pressed="false">${n}</button>`).join("")}</div>
+    let f = null, hard = null;
+    const H = D.HARD[S.mode], meals = [false, false, false];
+    const q = S.path === "werden"
+      ? `<h2>Welche Mahlzeiten waren heute ${wayWord()}?</h2><p class="muted">Jede einzelne zählt.</p>
+         <div class="opts three">${["Frühstück", "Mittag", "Abend"].map((n, i) => `<button type="button" class="opt" id="meal-${i}" data-meal="${i}" aria-pressed="false">${n}</button>`).join("")}</div>
+         <button type="button" class="linkbtn" id="meal-none">Heute keine</button>`
+      : `<h2>Hast du heute ${wayWord()} gegessen?</h2>
+         <div class="opts">${[["1", "ja", "Ja, geschafft"], [".5", "fast", "Fast, eine Ausnahme"], ["0", "nein", "Heute nicht"]].map(([k, id, n]) => `<button type="button" class="opt" id="res-${id}" data-res="${k}" aria-pressed="false">${n}</button>`).join("")}</div>`;
+    sheet(`<p class="eyebrow">Abendrunde · Tag ${dayNo()}</p>${q}
       <p class="muted" style="margin-top:14px">Was war heute schwer? (freiwillig)</p>
       <div class="chips">${H.map(([n], i) => `<button type="button" class="chip" id="hard-${i}" data-hard="${i}" aria-pressed="false">${esc(n)}</button>`).join("")}</div>
       <p class="tip" id="tip" hidden></p>
       <button class="btn" id="ciOk" type="button" disabled>Eintragen</button>
       <button class="btn ghost" type="button" data-close>Später</button>`, () => {
-      document.querySelectorAll("[data-res]").forEach(b => b.onclick = () => { res = b.dataset.res; document.querySelectorAll("[data-res]").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#ciOk").disabled = false; });
-      document.querySelectorAll("[data-hard]").forEach(b => b.onclick = () => { hard = +b.dataset.hard; document.querySelectorAll("[data-hard]").forEach(x => x.setAttribute("aria-pressed", x === b)); const t = $("#tip"); t.hidden = false; t.textContent = H[hard][1]; });
-      $("#ciOk").onclick = () => { $("#modal").innerHTML = ""; closeDay(res, hard); };
+      $$("[data-res]").forEach(b => b.onclick = () => { f = +b.dataset.res; $$("[data-res]").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#ciOk").disabled = false; });
+      $$("[data-meal]").forEach(b => b.onclick = () => { const i = +b.dataset.meal; meals[i] = !meals[i]; b.setAttribute("aria-pressed", meals[i]); f = meals.filter(Boolean).length / 3; $("#ciOk").disabled = false; });
+      const none = $("#meal-none"); if (none) none.onclick = () => { meals.fill(false); $$("[data-meal]").forEach(x => x.setAttribute("aria-pressed", "false")); f = 0; $("#ciOk").disabled = false; };
+      $$("[data-hard]").forEach(b => b.onclick = () => { hard = +b.dataset.hard; $$("[data-hard]").forEach(x => x.setAttribute("aria-pressed", x === b)); const t = $("#tip"); t.hidden = false; t.textContent = H[hard][1]; });
+      $("#ciOk").onclick = () => { $("#modal").innerHTML = ""; closeDay(f, hard); };
     });
   }
 
-  /* Tag abschließen: Fortschritt, Kapitel, Einzug */
-  function closeDay(res, hard) {
+  /* Tag abschließen: Fortschritt, Kapitel, Einzug. f = Anteil des Tages (0 bis 1) */
+  function closeDay(f, hard) {
+    if (typeof f === "string") f = f === "ja" ? 1 : f === "fast" ? .5 : 0;
     const day = todayEntry() && S.test ? (offset++, S.offset = offset, today()) : today();
     if (!S.start) S.start = day;
-    S.days = S.days.filter(d => d.day !== day).concat({ day, res, mode: S.mode, hard: hard == null ? null : D.HARD[S.mode][hard][0] });
+    S.days = S.days.filter(d => d.day !== day).concat({ day, f, mode: S.mode, hard: hard == null ? null : D.HARD[S.mode][hard][0] });
     const opened = [], arrived = [];
-    if (res !== "nein") {
+    if (f > 0) {
       S.animals.forEach(a => { const before = chOpen(a); a.good++; if (chOpen(a) > before) opened.push(a); });
-      S.prog += res === "ja" ? rate() : rate() / 2;
+      S.prog += f * rate();
       while (S.prog >= 1) { S.prog -= 1; arrived.push(newAnimal()); }
       S.comfort = null;
     } else if (S.animals.length) S.comfort = { day: addDays(day, 1), id: pick(S.animals).id };
     save(); render();
     queue = [];
-    queue.push(() => resultSheet(res, opened));
+    queue.push(() => resultSheet(f, opened));
     arrived.forEach(a => queue.push(() => arrivalSheet(a)));
     next();
   }
 
-  function resultSheet(res, opened) {
-    const msg = res === "ja" ? "Wunderbar. Der Balken ist ein Stück gewachsen." : res === "fast" ? "Auch das zählt. Ein halber Schritt nach vorn." : "Kein Problem. Auf dem Hof geht niemand verloren, morgen ist ein neuer Tag.";
-    sheet(`<p class="eyebrow">Tag ${dayNo()} eingetragen</p><h2>${res === "nein" ? "Danke, dass du ehrlich bist" : "Gut gemacht!"}</h2><p>${msg}</p>
-      ${opened.length ? `<div class="card soft"><p class="eyebrow">Neue Kapitel</p>${opened.map(a => `<button type="button" class="newch" data-open="${a.id}">${pic(a, 44)}<span><b>${esc(a.n)}</b><br><span class="muted">${D.CH_T[chOpen(a) - 1]}: weiterlesen</span></span></button>`).join("")}</div>` : ""}
+  function resultSheet(f, opened) {
+    const msg = f >= 1 ? "Wunderbar. Der Balken ist ein Stück gewachsen." : f > 0 ? "Auch das zählt. Jede Mahlzeit bringt das nächste Tier näher." : "Kein Problem. Auf dem Hof geht niemand verloren, morgen ist ein neuer Tag.";
+    sheet(`<p class="eyebrow">Tag ${dayNo()} eingetragen</p><h2>${f > 0 ? "Gut gemacht!" : "Danke, dass du ehrlich bist"}</h2><p>${msg}</p>
+      ${opened.length ? `<div class="card soft"><p class="eyebrow">Neue Kapitel</p>${opened.slice(0, 6).map(a => `<button type="button" class="newch" data-open="${a.id}">${pic(a, 44)}<span><b>${esc(a.n)}</b><br><span class="muted">${D.CH_T[chOpen(a) - 1]}: weiterlesen</span></span></button>`).join("")}</div>` : ""}
       <div class="bar"><i style="width:${Math.round(S.prog * 100)}%"></i></div><p class="muted small">Nächstes Tier: ${Math.round(S.prog * 100)} %</p>
       <button class="btn" type="button" data-close>Weiter</button>`, () => {
-      document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => { const id = b.dataset.open; queue.unshift(() => animalSheet(id)); close(); });
+      $$("[data-open]").forEach(b => b.onclick = () => { const id = b.dataset.open; queue.unshift(() => animalSheet(id)); close(); });
     });
   }
 
+  const hearts = () => `<div class="floaters" aria-hidden="true">${[12, 30, 52, 70, 86].map((x, i) => `<span style="left:${x}%;animation-delay:${i * .25}s">♥</span>`).join("")}</div>`;
   function arrivalSheet(a) {
     const st = storyOf(a);
-    sheet(`<div class="arrive">${pic(a, 150)}</div><p class="eyebrow">Neu auf ${esc(S.farm)}</p><h2>${esc(D.ART[a.art].n)} ist eingezogen!</h2>
+    sheet(`<div class="arrive">${hearts()}${pic(a, 150)}</div><p class="eyebrow">Neu auf ${esc(S.farm)}</p><h2>${esc(D.ART[a.art].n)} ist eingezogen!</h2>
       <p>${esc(st[0])}</p>
       <label class="field" for="aniName">Name<input id="aniName" maxlength="16" value="${esc(a.n)}"></label>
       <p class="muted small">Charakter: ${esc(a.trait)}. Mit jedem guten Tag öffnet sich ein neues Kapitel seiner Geschichte.</p>
@@ -241,50 +328,119 @@
       <button class="btn" type="button" data-close>Schließen</button>`);
   }
 
-  /* ---------- Begrüßung ---------- */
-  function onboarding(step) {
-    step = step || 1;
+  /* ---------- Einstieg ---------- */
+  const ob = { path: "bin", since: null, replay: false };
+  function countUp(el, to, ms) {
+    if (!el) return;
+    if (reduce()) { el.textContent = Math.round(to).toLocaleString("de-DE"); return; }
+    const t0 = performance.now();
+    const run = t => { const p = Math.min(1, (t - t0) / ms); el.textContent = Math.round(to * (1 - (1 - p) ** 3)).toLocaleString("de-DE"); if (p < 1) requestAnimationFrame(run); };
+    requestAnimationFrame(run);
+  }
+  function sunrise(walkers) {
+    return `<svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><linearGradient id="dsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc8ec"/><stop offset="1" stop-color="#ffe6b8"/></linearGradient>
+      <linearGradient id="nsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121c36"/><stop offset="1" stop-color="#34446e"/></linearGradient></defs>
+      <rect width="640" height="400" fill="url(#dsky)"/><rect class="night" width="640" height="400" fill="url(#nsky)"/>
+      <g class="stars" fill="#fff">${[[60, 40], [140, 90], [230, 30], [320, 70], [420, 40], [500, 100], [590, 50], [270, 120]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8"/>`).join("")}</g>
+      <g class="sun"><circle cx="520" cy="90" r="64" fill="#ffd56b" opacity=".35"/><circle cx="520" cy="90" r="40" fill="#ffc94a"/></g>
+      <path d="M0 210q160-50 320-14t320-10v214H0z" fill="#a8d880"/><path d="M0 240q200-40 360 0t280-6v166H0z" fill="#7cbf55"/>
+      ${BARN(S.farm === "Mein Hof" ? "Hayven" : S.farm)}
+      <rect class="night" width="640" height="400" fill="#0b1226" opacity=".5"/>
+      ${walkers.map(([k, x, y, s, c], i) => `<g transform="translate(${x} ${y}) scale(${s})"><g class="walk" style="animation-delay:${2 + i * .45}s">${D.ART[k].svg(c || null)}<text class="heart" x="0" y="-46" text-anchor="middle" font-size="16" fill="#ff7a59" style="animation-delay:${3.4 + i * .45}s">♥</text></g></g>`).join("")}
+    </svg>`;
+  }
+
+  function onboarding(step, replay) {
+    if (replay) ob.replay = true;
     $("#nav").hidden = true;
-    const y = D.SAVED[S.mode].reduce((s, [, v]) => s + v, 0);
-    if (step === 1) {
-      $("#view").innerHTML = `<div class="intro"><div class="scene intro-scene">${introScene()}</div>
-        <p class="eyebrow">Willkommen bei Hayven</p><h1>So viele Tiere kannst du retten</h1>
+    document.body.classList.toggle("dark-intro", step === "story");
+    const V = $("#view"), go = s => () => onboarding(s);
+    window.scrollTo(0, 0);
+    if (step === "story") {
+      V.innerHTML = `<div class="story">
+        ${D.WORLD.map(([n, t], i) => `<p class="line" style="animation-delay:${.4 + i * 2.2}s"><b>${n}</b> ${t}</p>`).join("")}
+        <p class="line" style="animation-delay:4.8s">Hinter jeder Zahl steht ein Lebewesen, das Angst und Freude kennt, spielt und Freundschaften schließt.</p>
+        <p class="line big" style="animation-delay:7s">Du kannst jedes Jahr über hundert von ihnen verschonen.</p>
+        <button class="btn line light" style="animation-delay:8.4s" id="st1" type="button">Zeig mir wie</button>
+        <button class="linkbtn skip" id="skip" type="button">Überspringen</button></div>`;
+      $("#st1").onclick = go("rise"); $("#skip").onclick = go("rise");
+    } else if (step === "rise") {
+      const W = [["huhn", 210, 310, 1.2], ["schwein", 310, 326, 1.2], ["ente", 140, 300, 1.05], ["huhn", 390, 306, 1.1, "#d9893f"], ["kuh", 480, 296, 1.05]];
+      V.innerHTML = `<div class="intro"><div class="scene intro-scene sr" id="sr">${sunrise(W)}</div>
+        <p class="eyebrow">Willkommen bei Hayven</p><h1>So viele Tiere kannst du verschonen</h1>
+        <div class="seg" role="tablist">${[["vegan", "Vegan"], ["veggie", "Vegetarisch"]].map(([k, n]) => `<button type="button" id="rm-${k}" data-rm="${k}" aria-selected="${S.mode === k}">${n}</button>`).join("")}</div>
         <div class="count"><b id="cnt">0</b><span>Tiere im Jahr</span></div>
-        <div class="mini"><div><b>${num(y / 52)}</b><span>pro Woche</span></div><div><b>${num(y / 365)}</b><span>pro Tag</span></div></div>
-        <p class="muted small">Weltweiter Durchschnitt, wenn man sich pflanzlich ernährt (Animal Charity Evaluators). Die meisten davon sind Fische.</p>
-        <button class="btn" id="on1" type="button">Weiter</button></div>`;
-      const el = $("#cnt"), t0 = performance.now();
-      const run = t => { const p = Math.min(1, (t - t0) / 1800); el.textContent = Math.round(y * (1 - (1 - p) ** 3)); if (p < 1) requestAnimationFrame(run); };
-      requestAnimationFrame(run);
-      $("#on1").onclick = () => onboarding(2);
-    } else if (step === 2) {
-      $("#view").innerHTML = `<div class="intro"><p class="eyebrow">Schritt 2 von 3</p><h1>Welchen Weg gehst du?</h1>
-        <div class="ways">${[["vegan", "Vegan", "Kein Fleisch, kein Fisch, keine Eier, keine Milchprodukte. Etwa 106 Tiere im Jahr."], ["veggie", "Vegetarisch", "Kein Fleisch und kein Fisch. Eier und Milch bleiben. Etwa 105 Tiere im Jahr."]].map(([k, n, t]) => `<button type="button" class="way" id="way-${k}" data-way="${k}" aria-pressed="${S.mode === k}"><b>${n}</b><span>${t}</span></button>`).join("")}</div>
-        <p class="muted small">Du kannst den Weg später unter „Mehr“ wechseln.</p>
+        <div class="mini"><div><b id="cw">${num(yearOf() / 52)}</b><span>pro Woche</span></div><div><b id="cd">${num(yearOf() / 365)}</b><span>pro Tag</span></div></div>
+        <details class="why card soft"><summary>Warum ist vegan kaum mehr als vegetarisch?</summary><p>${esc(D.WHY.count)}</p><p>${esc(D.WHY.time)}</p></details>
+        <p class="muted small">Weltweiter Durchschnitt, nur Wirbeltiere (Animal Charity Evaluators). Die meisten davon sind Fische.</p>
+        <button class="btn" id="on1" type="button">${ob.replay ? "Zurück zu meinem Hof" : "Weiter"}</button></div>`;
+      requestAnimationFrame(() => requestAnimationFrame(() => { const sr = $("#sr"); if (sr) sr.classList.add("day"); }));
+      setTimeout(() => countUp($("#cnt"), yearOf(), 2200), reduce() ? 0 : 1600);
+      $$("[data-rm]").forEach(b => b.onclick = () => { S.mode = b.dataset.rm; $$("[data-rm]").forEach(x => x.setAttribute("aria-selected", x === b)); countUp($("#cnt"), yearOf(), 600); $("#cw").textContent = num(yearOf() / 52); $("#cd").textContent = num(yearOf() / 365); });
+      $("#on1").onclick = () => { if (ob.replay) { ob.replay = false; save(); render(); } else onboarding("path"); };
+    } else if (step === "path") {
+      V.innerHTML = `<div class="intro"><p class="eyebrow">Schritt 1 von 3</p><h1>Wo stehst du gerade?</h1>
+        <div class="ways">
+          <button type="button" class="way" id="p-bin" data-p="bin" aria-pressed="${ob.path === "bin"}"><b>Ich lebe schon vegan oder vegetarisch</b><span>Sag uns, seit wann. Die Tiere, die du seitdem verschont hast, warten schon auf deinem Hof.</span></button>
+          <button type="button" class="way" id="p-werden" data-p="werden" aria-pressed="${ob.path === "werden"}"><b>Ich möchte vegan oder vegetarisch werden</b><span>Hayven begleitet dich drei Wochen lang mit kleinen Schritten, Tipps und Rezepten. Jede pflanzliche Mahlzeit zählt.</span></button>
+        </div>
         <button class="btn" id="on2" type="button">Weiter</button></div>`;
-      document.querySelectorAll("[data-way]").forEach(b => b.onclick = () => { S.mode = b.dataset.way; document.querySelectorAll("[data-way]").forEach(x => x.setAttribute("aria-pressed", x === b)); });
-      $("#on2").onclick = () => onboarding(3);
-    } else {
-      $("#view").innerHTML = `<div class="intro"><p class="eyebrow">Schritt 3 von 3</p><h1>Wie soll dein Hof heißen?</h1>
-        <form id="on3f"><label class="field" for="farmIn">Name deines Hofs<input id="farmIn" maxlength="24" value="${esc(S.farm)}"></label>
+      $$("[data-p]").forEach(b => b.onclick = () => { ob.path = b.dataset.p; $$("[data-p]").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+      $("#on2").onclick = go("mode");
+    } else if (step === "mode") {
+      V.innerHTML = `<div class="intro"><p class="eyebrow">Schritt 2 von 3</p><h1>${ob.path === "bin" ? "Wie lebst du?" : "Was ist dein Ziel?"}</h1>
+        <div class="ways">${[["vegan", "Vegan", "Kein Fleisch, kein Fisch, keine Eier, keine Milchprodukte."], ["veggie", "Vegetarisch", "Kein Fleisch und kein Fisch. Eier und Milch bleiben."]].map(([k, n, t]) => `<button type="button" class="way" id="way-${k}" data-way="${k}" aria-pressed="${S.mode === k}"><b>${n}</b><span>${t} Etwa ${yearOf(k)} Tiere im Jahr.</span></button>`).join("")}</div>
+        ${ob.path === "bin" ? `<label class="field" for="sinceIn">Seit wann?<input type="date" id="sinceIn" max="${today()}" value="${ob.since || today()}"></label>
+        <div class="chips">${[[0, "Ab heute"], [1, "Seit 1 Jahr"], [3, "Seit 3 Jahren"], [5, "Seit 5 Jahren"]].map(([y, t]) => `<button type="button" class="chip" id="y-${y}" data-y="${y}">${t}</button>`).join("")}</div>
+        <p class="preview" id="pv"></p>` : ""}
+        <button class="btn" id="on3" type="button">Weiter</button></div>`;
+      const si = $("#sinceIn");
+      const pv = () => { const el = $("#pv"); if (!el) return; const v = si.value; const d = v && v <= today() ? diff(v, today()) : 0;
+        el.innerHTML = d > 0 ? `Dann hast du schon etwa <b>${num(d * rate())}</b> Tiere verschont.` : "Dein Hof startet heute mit dem ersten Tier."; };
+      $$("[data-way]").forEach(b => b.onclick = () => { S.mode = b.dataset.way; $$("[data-way]").forEach(x => x.setAttribute("aria-pressed", x === b)); pv(); });
+      $$("[data-y]").forEach(b => b.onclick = () => { const d = parse(today()); d.setFullYear(d.getFullYear() - +b.dataset.y); si.value = ymd(d); pv(); });
+      if (si) { si.oninput = pv; pv(); }
+      $("#on3").onclick = () => { if (si) { const v = si.value; ob.since = v && v <= today() ? v : today(); } onboarding("name"); };
+    } else if (step === "name") {
+      V.innerHTML = `<div class="intro"><p class="eyebrow">Schritt 3 von 3</p><h1>Wie soll dein Hof heißen?</h1>
+        <form id="on4f"><label class="field" for="farmIn">Name deines Hofs<input id="farmIn" maxlength="24" value="${esc(S.farm)}"></label>
         <p class="muted">Jeden Abend fragt dich Hayven kurz, wie dein Tag war. Mit jedem guten Tag kommt das nächste Tier näher, und die Tiere auf deinem Hof erzählen dir ihre Geschichte.</p>
         <button class="btn" type="submit">Hof eröffnen</button></form></div>`;
-      $("#on3f").onsubmit = e => { e.preventDefault(); S.farm = $("#farmIn").value.trim() || "Mein Hof"; S.setup = true; S.start = today();
-        const a = newAnimal(); save(); tab = "hof"; render(); queue = []; arrivalSheet(a); };
+      $("#on4f").onsubmit = e => { e.preventDefault(); S.farm = $("#farmIn").value.trim() || "Mein Hof"; finish(); };
     }
   }
-  function introScene() {
-    const L = [["huhn", 210, 300, 1.1], ["schwein", 300, 318, 1.1], ["huhn", 380, 300, 1], ["ente", 140, 300, 1], ["kuh", 460, 290, 1]];
-    return `<svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="640" height="400" fill="#bfe6f5"/><circle cx="540" cy="70" r="36" fill="#ffc94a"/>
-      <path d="M0 220q160-50 320-14t320-10v204H0z" fill="#a8d880"/><path d="M0 250q200-40 360 0t280-6v156H0z" fill="#7cbf55"/>
-      ${L.filter(([k]) => D.ART[k].way === "both" || D.ART[k].way === S.mode || k === "kuh").map(([k, x, y, s], i) => `<g transform="translate(${x} ${y}) scale(${s})"><g class="walk" style="animation-delay:${.2 + i * .3}s">${D.ART[k].svg(null)}</g></g>`).join("")}
-      ${[[90, 350], [130, 362], [520, 360], [560, 348]].map(([x, y], i) => `<g transform="translate(${x} ${y})"><g class="pop" style="animation-delay:${1.6 + i * .2}s">${D.ART.fisch.svg(D.ART.fisch.cols[i])}</g></g>`).join("")}</svg>`;
+  function finish() {
+    S.setup = true; S.path = ob.path; S.start = today(); S.tasks = [];
+    let made = [];
+    if (S.path === "bin" && ob.since && ob.since < today()) made = applySince(ob.since);
+    else if (S.path === "bin") S.since = today();
+    tab = "hof";
+    if (made.length > 1) { save(); return welcome(made); }
+    const a = made[0] || newAnimal(); save(); render(); queue = []; arrivalSheet(a);
+  }
+  /* Alle bisherigen Tiere ziehen ein: Animation mit Zähler */
+  function welcome(made) {
+    $("#nav").hidden = true;
+    const land = made.filter(a => a.art !== "fisch").slice(-LAND.length), fish = made.filter(a => a.art === "fisch").slice(-POND.length);
+    $("#view").innerHTML = `<div class="intro"><div class="scene intro-scene">
+      <svg viewBox="0 0 640 440" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="640" height="440" fill="#bfe6f5"/><circle cx="540" cy="76" r="40" fill="#ffc94a"/>${HILLS(false)}${BARN(S.farm)}${FENCE}${POND_SVG}
+      ${fish.map((a, i) => `<g transform="translate(${POND[i][0]} ${POND[i][1]}) scale(1.5)"><g class="pop" style="animation-delay:${.3 + i * .12}s">${D.ART.fisch.svg(a.col)}</g></g>`).join("")}
+      ${land.map((a, i) => ({ a, p: LAND[i], i })).sort((x, y) => x.p[1] - y.p[1]).map(({ a, p, i }) => `<g transform="translate(${p[0]} ${p[1]}) scale(1.6)"><g class="pop" style="animation-delay:${.5 + i * .22}s">${D.ART[a.art].svg(a.col)}</g></g>`).join("")}
+      </svg></div>
+      <p class="eyebrow">${Cap(wayWord())} seit ${fmt(S.since)}</p>
+      <h1>Schau, wer schon auf dich wartet</h1>
+      <div class="count"><b id="cnt">0</b><span>Tiere hast du schon verschont</span></div>
+      <p>${made.length} von ihnen leben ab heute auf ${esc(S.farm)}. Jedes hat einen Namen und eine Geschichte, die du lesen kannst.</p>
+      <button class="btn" id="wel" type="button">Zu meinem Hof</button></div>`;
+    countUp($("#cnt"), Math.floor(S.pre), 2600);
+    $("#wel").onclick = () => render();
   }
 
   /* Neuer Tag während die App offen ist */
   document.addEventListener("visibilitychange", () => { if (!document.hidden && S.setup && !$("#modal").innerHTML) render(); });
   if ("serviceWorker" in navigator && location.protocol === "https:") { try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {} }
 
-  window.HAYVEN = { get S() { return S; }, render, closeDay, newAnimal, storyOf, chOpen, today };
+  window.HAYVEN = { get S() { return S; }, render, closeDay, newAnimal, applySince, storyOf, chOpen, today };
   render();
 })();

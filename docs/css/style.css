@@ -102,3 +102,52 @@ input{font:inherit;font-size:16px;min-height:48px;padding:0 14px;border:1.5px so
 @media(min-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.sheet{border-radius:28px;margin-bottom:20px}.backdrop{align-items:center}}
 @media(prefers-reduced-motion:reduce){.bob,.swim,.walk,.pop,.sheet,.arrive svg{animation:none}}
 .nav[hidden],[hidden]{display:none!important}
+/* v0.2: Einstieg, Start-Programm, Wusstest du, Bald neu */
+body.dark-intro{background:#0e1630;color:#eef0e2}
+.story{min-height:calc(100vh - 120px);display:grid;align-content:center;gap:22px;padding-block:24px}
+.story .line{font:600 clamp(20px,5.4vw,26px)/1.35 Fredoka,Nunito,sans-serif;opacity:0;animation:fadeUp 1.2s ease-out forwards}
+.story .line b{color:#ffc94a;display:block;font-size:1.35em}
+.story .line.big{font-size:clamp(26px,7vw,36px);color:#fff}
+.story .btn.light{background:#ffc94a;color:#22301c}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.linkbtn{font:700 15px Nunito,sans-serif;background:none;border:0;color:var(--mute);min-height:44px;cursor:pointer;text-decoration:underline;justify-self:start}
+.story .skip{color:#b3bba3;justify-self:center}
+.sr .night{opacity:1;transition:opacity 2.6s ease-in-out}
+.sr .stars{transition:opacity 1.6s}
+.sr .sun{transform:translateY(150px);transition:transform 3s cubic-bezier(.2,.7,.2,1)}
+.sr .gl,.sr .gr{transform-box:fill-box;transition:transform 1.2s 1.4s}
+.sr .gl{transform-origin:left center}.sr .gr{transform-origin:right center}
+.sr.day .night,.sr.day .stars{opacity:0}
+.sr.day .sun{transform:none}
+.sr.day .gl,.sr.day .gr{transform:scaleX(.12)}
+.sr .walk{animation:walkIn 1.6s cubic-bezier(.2,.7,.2,1) both}
+@keyframes walkIn{from{transform:translateX(-420px)}}
+.heart{opacity:0;animation:heartUp 1.6s ease-out both}
+@keyframes heartUp{0%{opacity:0;transform:translateY(8px)}30%{opacity:1}100%{opacity:0;transform:translateY(-26px)}}
+.floaters{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.floaters span{position:absolute;bottom:10px;color:var(--acc);font-size:22px;opacity:0;animation:heartUp 2s ease-out both}
+.arrive{position:relative}
+.drift{animation:drift 30s linear infinite alternate}
+@keyframes drift{to{transform:translateX(60px)}}
+.why summary{font-weight:800;cursor:pointer;min-height:28px}
+.why p{margin-top:8px}
+.preview{background:var(--soft);border-radius:14px;padding:12px 14px}
+.inline.end{align-items:flex-end}.grow{flex:1}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-inline:-4px;padding:2px 4px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;font:700 15px Nunito,sans-serif;min-height:44px;padding:0 16px;border-radius:99px;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.tabs [aria-selected=true]{background:var(--grass2);border-color:var(--grass2);color:#fff}
+.dyk .ans{font-size:17px}
+.ans.ok b{color:var(--grass2)}.ans.mid b{color:#c98a12}.ans.no b{color:#d1553c}
+.tag{font-size:13px;font-weight:800;background:var(--sun);color:#22301c;border-radius:99px;padding:3px 10px;white-space:nowrap}
+.card.start{border:2px solid var(--grass2)}
+.dots{display:flex;flex-wrap:wrap;gap:4px}
+.dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--grass2)}.dots i.now{background:var(--sun)}
+.task{font:700 16px Nunito,sans-serif;display:flex;gap:12px;align-items:center;text-align:left;background:var(--soft);color:var(--ink);border:0;border-radius:16px;padding:12px 14px;min-height:52px;cursor:pointer}
+.task .box{flex:none;width:28px;height:28px;border-radius:9px;border:2px solid var(--grass2);display:grid;place-items:center;color:#fff;font-weight:800}
+.task[aria-pressed=true] .box{background:var(--grass2)}
+.task[aria-pressed=true] span:last-child{text-decoration:line-through;color:var(--mute)}
+.opts.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(prefers-reduced-motion:reduce){.story .line,.heart,.floaters span,.sr .walk,.drift{animation:none;opacity:1}.floaters,.heart{display:none}.sr .night,.sr .sun,.sr .gl,.sr .gr{transition:none}}
+.inline input{flex:1;width:auto}.inline .btn{flex:none}
