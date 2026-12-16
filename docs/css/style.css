@@ -239,3 +239,12 @@ textarea{font:inherit;font-size:16px;padding:12px 14px;border:1.5px solid var(--
 .brand b{display:block;font:700 clamp(48px,14vw,68px)/1 Fredoka,sans-serif;color:#ffc94a}
 .brand span{font:600 18px Nunito,sans-serif;color:#b3bba3}
 @media(prefers-reduced-motion:reduce){.ekg{animation:none;stroke-dashoffset:0}.beat{animation:none}}
+/* v0.5: Sicherung */
+.warn{color:light-dark(#b4531f,#ffb48a);font-weight:700;margin:0}
+.card.hint{background:var(--soft);grid-template-columns:1fr auto;align-items:center}
+.card.hint p{margin:0}
+details.bk{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}
+details.bk[open]{display:grid}
+details.bk summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}
+details.bk>*+*{margin-top:8px}
+#bkCode{font-size:13px;word-break:break-all}

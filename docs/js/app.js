@@ -24,18 +24,22 @@
 
   /* ---------- Zustand ---------- */
   const fresh = () => ({ v: 2, setup: false, path: "bin", mode: "vegan", farm: "Mein Hof", since: null, pre: 0, preDays: 0, start: null,
-    days: [], prog: 0, animals: [], comfort: null, test: false, offset: 0, tasks: [], notes: {}, done: {}, why: "", dykDay: null, dyk: {} });
+    days: [], prog: 0, animals: [], comfort: null, test: false, offset: 0, tasks: [], notes: {}, done: {}, why: "", dykDay: null, dyk: {}, backup: null });
   let S = load();
   function load() {
     try {
       const t = localStorage.getItem(LS);
-      if (t) {
-        const s = JSON.parse(t);
-        if (s && s.v === 1) { s.v = 2; s.path = "bin"; (s.days || []).forEach(d => { if (d.f == null) d.f = d.res === "ja" ? 1 : d.res === "fast" ? .5 : 0; }); }
-        if (s && s.v === 2) return Object.assign(fresh(), s);
-      }
+      if (t) { const s = upgrade(JSON.parse(t)); if (s) return s; }
     } catch (e) {}
     return fresh();
+  }
+  /* Prüft einen gespeicherten oder importierten Stand und bringt ihn auf v2; null, wenn er nicht passt */
+  function upgrade(s) {
+    if (!s || typeof s !== "object" || Array.isArray(s)) return null;
+    if (s.v === 1) { s.v = 2; s.path = "bin"; (s.days || []).forEach(d => { if (d.f == null) d.f = d.res === "ja" ? 1 : d.res === "fast" ? .5 : 0; }); }
+    if (s.v !== 2 || !Array.isArray(s.animals) || !Array.isArray(s.days)) return null;
+    if (!s.animals.every(a => a && typeof a === "object" && D.ART[a.art])) return null;
+    return Object.assign(fresh(), s);
   }
   function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
   offset = S.offset || 0;
@@ -191,6 +195,7 @@
       ${e ? `<p class="done">Heute eingetragen: ${e.f >= 1 ? "geschafft" : e.f > 0 ? (S.path === "werden" ? Math.round(e.f * 3) + " von 3 Mahlzeiten" : "fast geschafft") : "heute nicht"}.${S.test ? "" : " Bis morgen!"}</p>` : ""}
       ${!e || S.test ? `<button class="btn" id="checkin" type="button">${e ? "Nächsten Tag eintragen (Test)" : "Abendrunde: Wie war dein Tag?"}</button>` : ""}
     </div>
+    ${backupDue() ? `<div class="card hint"><p>${S.animals.length} Tiere leben schon auf deinem Hof. Sichere ihn, damit keins verloren geht.</p><button class="btn small ghost" type="button" id="bkGo">Jetzt sichern</button></div>` : ""}
     ${dykCard()}
     ${k ? `<div class="card know"><p class="eyebrow">Wissen für heute</p><h3>${esc(k[2])}</h3><p>${esc(k[3])}</p></div>` : ""}`;
   }
@@ -201,9 +206,9 @@
 
   function viewTiere() {
     if (!S.animals.length) return `<header class="top"><h1>Deine Tiere</h1></header><p class="muted">Noch niemand da. Nach deiner ersten Abendrunde zieht das erste Tier ein.</p>`;
-    const L = S.animals.slice().reverse(), pre = S.animals.filter(a => a.pre).length, more = Math.floor(S.pre) - pre;
+    const L = S.animals.slice().reverse(), pre = S.animals.filter(a => a.pre).length, more = Math.round(S.pre) - pre;
     return `<header class="top"><h1>Deine Tiere</h1><p class="muted">${S.animals.length} Tiere · tippe eins an, um seine Geschichte zu lesen</p></header>
-    ${more > 0 ? `<div class="card soft"><p>Seit ${fmt(S.since)} hast du etwa ${num(S.pre)} Tiere verschont. ${pre} von ihnen leben stellvertretend auf deinem Hof, die anderen ${more.toLocaleString("de-DE")} leben irgendwo da draußen weiter.</p></div>` : ""}
+    ${more > 0 ? `<div class="card soft"><p>Seit ${fmt(S.since)} hast du etwa ${Math.round(S.pre).toLocaleString("de-DE")} Tiere verschont. ${pre} von ihnen leben stellvertretend auf deinem Hof, die anderen ${more.toLocaleString("de-DE")} leben irgendwo da draußen weiter.</p></div>` : ""}
     <div class="grid">${L.map(a => { const o = chOpen(a); return `<button type="button" class="ani" data-ani="${a.id}" id="ani-${a.id}">${pic(a, 84)}<b>${esc(a.n)}</b><span class="muted">${esc(D.ART[a.art].n)} · ${esc(a.trait)}</span><span class="hearts" aria-label="${o} von 5 Kapiteln">${"♥".repeat(o)}${"♡".repeat(5 - o)}</span></button>`; }).join("")}</div>`;
   }
 
@@ -288,11 +293,74 @@
       ${S.path === "bin" ? `<form id="sinceF" class="inline end"><label class="field grow" for="sinceIn">Seit wann?<input type="date" id="sinceIn" max="${today()}" value="${S.since || today()}"></label><button class="btn small" type="submit">Speichern</button></form><p class="muted small">Ein früheres Datum holt weitere Tiere auf deinen Hof. Tiere, die schon da sind, bleiben.</p>` : ""}</div>
     <div class="card"><h3>Dein Warum</h3><form id="whyF" class="stepf"><textarea id="whyIn" rows="2" maxlength="200" aria-label="Dein Warum" placeholder="Ich mache das, weil …">${esc(S.why)}</textarea><button class="btn small" type="submit">Speichern</button></form><p class="muted small">Erscheint auf deinem Hof und erinnert dich an schweren Tagen.</p></div>
     <div class="card"><h3>Name deines Hofs</h3><form id="farmF" class="inline"><input id="farmName" maxlength="24" value="${esc(S.farm)}" aria-label="Name deines Hofs"><button class="btn small" type="submit">Speichern</button></form></div>
+    ${backupCard()}
     <div class="card"><h3>Einstieg noch einmal ansehen</h3><button class="btn ghost" type="button" id="replay">Einstieg abspielen</button></div>
     <div class="card"><h3>Testmodus</h3><p class="muted">Mehrere Tage hintereinander eintragen, um Einzüge und Kapitel auszuprobieren.</p>
       <label class="toggle"><input type="checkbox" id="testT" ${S.test ? "checked" : ""}> Testmodus an</label></div>
     <div class="card"><h3>Neu anfangen</h3><p class="muted">Löscht deinen Hof mit allen Tieren auf diesem Gerät.</p><button class="btn ghost" type="button" id="reset">Hof zurücksetzen</button><div id="resetAsk" hidden><p><b>Wirklich alles löschen?</b></p><div class="row2"><button class="btn danger" type="button" id="resetYes">Ja, löschen</button><button class="btn ghost" type="button" id="resetNo">Abbrechen</button></div></div></div>
     <p class="muted small">Hayven · Zahlen: Animal Charity Evaluators (2021), weltweiter Durchschnitt, nur Wirbeltiere: etwa 105 Tiere im Jahr bei rein pflanzlicher Ernährung. Für vegetarisch sind Legehennen, Küken und anteilig Milchkühe abgezogen. Schätzungen reichen je nach Methode von etwa 37 bis 200 Tieren im Jahr.</p>`;
+  }
+
+  /* ---------- Sicherung ---------- */
+  const B64 = { enc: t => btoa(String.fromCharCode(...new TextEncoder().encode(t))), dec: b => new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0))) };
+  const backupAge = () => S.backup ? diff(S.backup, today()) : null;
+  const backupDue = () => S.animals.length >= 5 && (backupAge() == null || backupAge() >= 30);
+  function backupData() { const o = Object.assign({}, S); delete o.backup; return JSON.stringify({ app: "hayven", at: today(), state: o }); }
+  function backupCard() {
+    const a = backupAge();
+    const when = a == null ? "Noch nie gesichert." : a === 0 ? "Zuletzt gesichert: heute." : a === 1 ? "Zuletzt gesichert: gestern." : `Zuletzt gesichert: vor ${a} Tagen.`;
+    return `<div class="card" id="backupCard"><h3>Sicherung</h3>
+      <p class="muted">Dein Hof liegt nur auf diesem Gerät. Speichere ab und zu eine Sicherung, zum Beispiel vor einem Handywechsel, und lade sie auf dem neuen Gerät wieder.</p>
+      <p class="small ${a == null || a >= 30 ? "warn" : "muted"}">${when}</p>
+      <div class="row2"><button class="btn" type="button" id="bkSave">Sicherung speichern</button><button class="btn ghost" type="button" id="bkLoad">Sicherung laden</button></div>
+      <input type="file" id="bkFile" accept=".json,application/json" hidden>
+      <details class="bk"><summary>Ohne Datei: Sicherungscode</summary>
+        <p class="muted small">Kopiere den Code und bewahre ihn auf, etwa in einer Notiz oder einer Mail an dich selbst. Zum Laden fügst du ihn unten ein.</p>
+        <button class="btn small ghost" type="button" id="bkCopy">Code kopieren</button>
+        <textarea id="bkCode" rows="3" aria-label="Sicherungscode einfügen" placeholder="Sicherungscode hier einfügen"></textarea>
+        <button class="btn small" type="button" id="bkRead">Code einlesen</button></details></div>`;
+  }
+  function backupDone() { S.backup = today(); save(); const y = window.scrollY; render(); window.scrollTo(0, y); toast("Sicherung gespeichert"); }
+  async function backupSave() {
+    const name = `hayven-sicherung-${today()}.json`, txt = backupData();
+    try {
+      const file = new File([txt], name, { type: "application/json" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "Hayven-Sicherung" }); backupDone(); return; }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "application/json" })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); backupDone();
+  }
+  async function backupCopy() {
+    const code = "HAYVEN1:" + B64.enc(backupData());
+    try { await navigator.clipboard.writeText(code); backupDone(); toast("Code kopiert"); }
+    catch (e) { const t = $("#bkCode"); t.value = code; t.select(); toast("Code markiert, bitte selbst kopieren"); }
+  }
+  function backupRead(txt) {
+    let s = null;
+    try {
+      txt = String(txt).trim();
+      const o = JSON.parse(txt.startsWith("HAYVEN1:") ? B64.dec(txt.slice(8).replace(/\s+/g, "")) : txt);
+      s = upgrade(o && o.app === "hayven" ? o.state : o);
+    } catch (e) {}
+    if (!s || !s.setup) { toast("Das ist keine gültige Hayven-Sicherung"); return; }
+    sheet(`<h2>Sicherung laden?</h2><p>„${esc(s.farm)}“ mit ${s.animals.length} ${s.animals.length === 1 ? "Tier" : "Tieren"} und ${s.days.length} eingetragenen Tagen.</p>
+      <p class="muted">Dein jetziger Hof auf diesem Gerät wird dabei ersetzt.</p>
+      <div class="row2"><button class="btn" type="button" id="bkYes">Ja, laden</button><button class="btn ghost" type="button" id="bkNo">Abbrechen</button></div>`,
+      () => { $("#bkNo").onclick = () => { $("#modal").innerHTML = ""; if (S.setup) render(); }; $("#bkYes").onclick = () => { S = s; S.backup = today(); offset = S.offset || 0; save(); queue = []; tab = "hof"; close(); window.scrollTo(0, 0); toast("Dein Hof ist wieder da"); }; });
+  }
+
+  /* Neues Gerät: Sicherung schon im Einstieg laden */
+  function restoreSheet() {
+    sheet(`<h2>Deinen Hof zurückholen</h2><p class="muted">Wähle die Sicherungsdatei aus oder füge deinen Sicherungscode ein.</p>
+      <button class="btn" type="button" id="rsFile">Sicherungsdatei wählen</button><input type="file" id="rsIn" accept=".json,application/json" hidden>
+      <textarea id="rsCode" rows="3" aria-label="Sicherungscode einfügen" placeholder="Sicherungscode hier einfügen"></textarea>
+      <div class="row2"><button class="btn ghost" type="button" id="rsRead">Code einlesen</button><button class="btn ghost" type="button" id="rsNo">Abbrechen</button></div>`, () => {
+      const inp = $("#rsIn");
+      $("#rsFile").onclick = () => inp.click();
+      inp.onchange = () => { const fl = inp.files[0]; if (fl) fl.text().then(backupRead); };
+      $("#rsRead").onclick = () => backupRead($("#rsCode").value);
+      $("#rsNo").onclick = () => { $("#modal").innerHTML = ""; };
+    });
   }
 
   /* ---------- Bedienung ---------- */
@@ -321,6 +389,12 @@
     on("becomeBin", () => { S.path = "bin"; S.since = S.since || S.start; save(); render(); toast("Willkommen auf deinem neuen Weg!"); });
     on("moreStart", () => { S.start = today(); S.done = {}; save(); render(); });
     on("replay", () => onboarding("story", true));
+    on("bkSave", backupSave);
+    on("bkCopy", backupCopy);
+    on("bkLoad", () => $("#bkFile").click());
+    on("bkRead", () => backupRead($("#bkCode").value));
+    on("bkGo", () => { tab = "mehr"; render(); const c = $("#backupCard"); if (c) c.scrollIntoView(); });
+    const bf = $("#bkFile"); if (bf) bf.onchange = () => { const fl = bf.files[0]; if (!fl) return; fl.text().then(backupRead); bf.value = ""; };
     const f = $("#farmF"); if (f) f.onsubmit = e => { e.preventDefault(); const v = $("#farmName").value.trim(); if (v) { S.farm = v; save(); toast("Gespeichert"); } };
     const sf = $("#sinceF"); if (sf) sf.onsubmit = e => { e.preventDefault(); const v = $("#sinceIn").value; if (!v || v > today()) return; const made = applySince(v); save(); render(); toast(made.length ? made.length + " Tiere sind neu eingezogen" : "Gespeichert"); };
     const t = $("#testT"); if (t) t.onchange = () => { S.test = t.checked; save(); };
@@ -486,7 +560,8 @@
 
   /* ---------- Bilder zur Geschichte von Rosa und Lumi ---------- */
   function taleSvg(k) {
-    const cow = (x, y, s, o) => `<g transform="translate(${x} ${y}) scale(${s})" opacity="${o == null ? 1 : o}">${D.ART.kuh.svg()}</g>`;
+    const sad = !["birth", "close"].includes(k);
+    const cow = (x, y, s, o) => `<g transform="translate(${x} ${y}) scale(${s})" opacity="${o == null ? 1 : o}">${D.ART.kuh.svg(null, sad)}</g>`;
     const hearts = (x, y) => `<g fill="#ff7a59">${[0, 1, 2].map(i => `<text class="heart" x="${x + i * 18 - 18}" y="${y}" font-size="18" text-anchor="middle" style="animation-delay:${.4 + i * .5}s;animation-iteration-count:infinite">♥</text>`).join("")}</g>`;
     const bars = x => `<g stroke="#4a3220" stroke-width="7" stroke-linecap="round">${[0, 1, 2, 3, 4].map(i => `<path d="M${x + i * 22} 200v150"/>`).join("")}<path d="M${x - 6} 210h100M${x - 6} 340h100"/></g>`;
     if (k.startsWith("p-")) return pigSvg(k);
@@ -510,7 +585,8 @@
   }
 
   function pigSvg(k) {
-    const pig = (x, y, s, c, o) => `<g transform="translate(${x} ${y}) scale(${s})" opacity="${o == null ? 1 : o}">${D.ART.schwein.svg(c || "#f7a8b4")}</g>`;
+    const sad = !["p-born", "p-dream"].includes(k);
+    const pig = (x, y, s, c, o) => `<g transform="translate(${x} ${y}) scale(${s})" opacity="${o == null ? 1 : o}">${D.ART.schwein.svg(c || "#f7a8b4", sad)}</g>`;
     const crate = (x, w) => `<g fill="none" stroke="#b9c0c7" stroke-width="5" stroke-linecap="round"><rect x="${x}" y="200" width="${w}" height="148" rx="4"/>${[1, 2, 3, 4, 5, 6].map(i => `<path d="M${x + i * w / 7} 200v148"/>`).join("")}<path d="M${x} 270h${w}"/></g>`;
     const heart = (x, y) => `<text class="heart" x="${x}" y="${y}" font-size="22" text-anchor="middle" fill="#ff7a59" style="animation-iteration-count:infinite">♥</text>`;
     const dark = { "p-born": .05, "p-crate": .15, "p-apart": .25, "p-crowd": .35, "p-dream": .3, "p-end": .72 }[k];
@@ -579,7 +655,9 @@
         <p class="line muted-l" style="animation-delay:1s">Ihre Geschichten sind traurig, aber nicht blutig. Sie dauern etwa zwei Minuten.</p>
         <button class="btn line light" style="animation-delay:1.8s" id="withSound" type="button">Mit Musik erleben</button>
         <button class="btn line ghost-l" style="animation-delay:2s" id="noSound" type="button">Ohne Ton</button>
-        <button class="linkbtn skip line" style="animation-delay:2.2s" id="skip" type="button">Geschichte überspringen</button></div>`;
+        <button class="linkbtn skip line" style="animation-delay:2.2s" id="skip" type="button">Geschichte überspringen</button>
+        ${ob.replay ? "" : `<button class="linkbtn skip line" style="animation-delay:2.4s" id="restore" type="button">Ich habe schon einen Hof (Sicherung laden)</button>`}</div>`;
+      if ($("#restore")) $("#restore").onclick = restoreSheet;
       $("#withSound").onclick = () => { Music.start("sad"); onboarding("tale"); };
       $("#noSound").onclick = go("tale");
       $("#skip").onclick = () => onboarding("rise");
