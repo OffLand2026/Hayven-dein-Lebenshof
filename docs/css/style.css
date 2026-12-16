@@ -165,3 +165,35 @@ body.dark-intro{background:#0e1630;color:#eef0e2}
 .ct span{font-weight:800}
 .ct small{font-size:14px;opacity:.8}
 .ct.an{background:#ffe7de;color:#6b2412}.ct.co{background:#e3f2fb;color:#153a52}.ct.wa{background:#dff1f7;color:#14465a}
+/* Rechner: Animationen */
+.ct{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;overflow:hidden}
+.ct>div:first-child{display:grid;gap:2px}
+.ct .vis{width:120px;height:80px}
+.herd{display:flex;flex-wrap:wrap;gap:2px;width:132px;justify-content:flex-end;align-items:flex-end}
+.herd svg{width:30px;height:24px}
+.herd .plus{font:700 15px Fredoka,sans-serif;align-self:center;margin-left:4px}
+.car{animation:drive 3.2s ease-in-out infinite}
+@keyframes drive{0%{transform:translateX(-70px)}45%,100%{transform:translateX(0)}}
+.car{animation-name:park}
+@keyframes park{0%{transform:translateX(-70px);opacity:1}40%{transform:translateX(0);opacity:1}70%{opacity:1}85%,100%{transform:translateX(0);opacity:0}}
+.puff{transform-box:fill-box;transform-origin:center;animation:puff 2.1s ease-out infinite;opacity:0}
+@keyframes puff{0%{opacity:.8;transform:translate(0,0) scale(.4)}100%{opacity:0;transform:translate(-14px,-26px) scale(1.4)}}
+.tree{transform-box:fill-box;transform-origin:50% 100%;animation:grow 1.4s .3s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes grow{from{transform:scale(0)}}
+.road{animation:road 1s linear infinite}
+@keyframes road{to{stroke-dashoffset:-18}}
+.fill{animation:fillUp 2.4s .2s cubic-bezier(.3,.7,.3,1) both}
+@keyframes fillUp{from{transform:translateY(34px)}}
+.wave{animation:wave 2.2s linear infinite}
+@keyframes wave{to{transform:translateX(60px)}}
+.drop{transform-box:fill-box;animation:drop 1.2s ease-in infinite;opacity:0}
+@keyframes drop{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(28px)}}
+.bub{transform-box:fill-box;animation:bub 2.6s ease-out infinite;opacity:0}
+@keyframes bub{0%{opacity:0;transform:translateY(0)}20%{opacity:.9}100%{opacity:0;transform:translateY(-26px)}}
+.env div{position:relative;overflow:hidden}
+.env .ico{position:absolute;right:10px;top:10px;width:26px;height:26px}
+.leaf{animation:sway 3s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes sway{50%{transform:rotate(-12deg) translateY(-2px)}}
+.drip{animation:dripB 2.4s ease-in-out infinite}
+@keyframes dripB{50%{transform:translateY(4px)}}
+@media(prefers-reduced-motion:reduce){.car,.puff,.tree,.road,.fill,.wave,.drop,.bub,.leaf,.drip,.herd .pop{animation:none}.puff,.drop,.bub{display:none}}

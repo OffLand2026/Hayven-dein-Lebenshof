@@ -152,7 +152,7 @@
       <div><b>${goodDays().toLocaleString("de-DE")}</b><span>gute Tage</span></div>
       <div><b>${streak().toLocaleString("de-DE")}</b><span>in Folge</span></div>
     </div>
-    <div class="env"><div><b>${fCO2(envSaved("co2"))}</b><span>CO₂ gespart</span></div><div><b>${fL(envSaved("water"))}</b><span>Wasser gespart</span></div></div>
+    <div class="env"><div><svg class="ico leaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19C5 9 11 4 20 4c0 9-5 15-15 15zM5 19l8-8" fill="#5ea53e" stroke="#2f6b2a" stroke-width="1.5"/></svg><b data-count="${envSaved("co2")}" data-f="co2">${fCO2(envSaved("co2"))}</b><span>CO₂ gespart</span></div><div><svg class="ico drip" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s7 8 7 12a7 7 0 0 1-14 0c0-4 7-12 7-12z" fill="#5fb6d6" stroke="#14465a" stroke-width="1.5"/></svg><b data-count="${envSaved("water")}" data-f="l">${fL(envSaved("water"))}</b><span>Wasser gespart</span></div></div>
     ${c ? `<div class="card comfort">${pic(c, 56)}<p>${esc(pick(D.COMFORT).replaceAll("{n}", c.n))}</p></div>` : ""}
     ${startCard()}
     <div class="card">
@@ -219,12 +219,34 @@
       <div class="seg">${[["vegan", "Vegan"], ["veggie", "Vegetarisch"]].map(([k, n]) => `<button type="button" id="cm-${k}" data-cm="${k}" aria-selected="${m === k}">${n}</button>`).join("")}</div>
       <div class="chips">${L.map(([d, n]) => `<button type="button" class="chip" id="cs-${d < 0 ? "mine" : d}" data-cs="${d < 0 ? mine : d}" aria-pressed="${(d < 0 ? mine : d) === t}">${n}</button>`).join("")}</div>
       <div class="calc">
-        <div class="ct an"><b>${num(an)}</b><span>Tiere verschont</span></div>
-        <div class="ct co"><b>${fCO2(co2)}</b><span>CO₂ weniger</span><small>so viel wie etwa ${Math.round(co2 / D.ENV.car).toLocaleString("de-DE")} km Autofahrt</small></div>
-        <div class="ct wa"><b>${fL(w)}</b><span>Wasser gespart</span><small>etwa ${num(w / D.ENV.tub)} volle Badewannen</small></div>
+        <div class="ct an"><div><b data-count="${an}" data-f="num">${num(an)}</b><span>Tiere verschont</span></div>
+          <div class="herd" aria-hidden="true">${herd(an, m)}</div></div>
+        <div class="ct co"><div><b data-count="${co2}" data-f="co2">${fCO2(co2)}</b><span>CO₂ weniger</span><small>so viel wie etwa ${Math.round(co2 / D.ENV.car).toLocaleString("de-DE")} km Autofahrt, die nicht stattfinden</small></div>
+          <svg class="vis" viewBox="0 0 120 80" aria-hidden="true"><g class="puffs" fill="#9bb3c4">${[0, 1, 2].map(i => `<circle class="puff" cx="20" cy="50" r="${6 + i * 2}" style="animation-delay:${i * .7}s"/>`).join("")}</g>
+            <path d="M0 66h120" stroke="#9bb3c4" stroke-width="3" stroke-dasharray="10 8" class="road"/>
+            <g class="tree"><rect x="88" y="40" width="5" height="22" fill="#8a5a3b"/><circle cx="90.5" cy="34" r="16" fill="#5ea53e"/><circle cx="83" cy="40" r="9" fill="#7cbf55"/></g>
+            <g class="car"><rect x="22" y="46" width="34" height="13" rx="5" fill="#ff7a59"/><path d="M28 46l5-8h14l5 8z" fill="#ff9a7c"/><circle cx="30" cy="61" r="5" fill="#22301c"/><circle cx="48" cy="61" r="5" fill="#22301c"/></g></svg></div>
+        <div class="ct wa"><div><b data-count="${w}" data-f="l">${fL(w)}</b><span>Wasser gespart</span><small>etwa ${num(w / D.ENV.tub)} volle Badewannen</small></div>
+          <svg class="vis" viewBox="0 0 120 80" aria-hidden="true"><defs><clipPath id="tubc"><path d="M14 34h92v18a20 20 0 0 1-20 20H34a20 20 0 0 1-20-20z"/></clipPath></defs>
+            <g clip-path="url(#tubc)"><g class="fill"><path class="wave" d="M-40 40q15-6 30 0t30 0t30 0t30 0t30 0t30 0v40h-180z" fill="#5fb6d6"/></g></g>
+            <path d="M14 34h92v18a20 20 0 0 1-20 20H34a20 20 0 0 1-20-20z" fill="none" stroke="#14465a" stroke-width="3"/>
+            <path d="M10 34h100" stroke="#14465a" stroke-width="4" stroke-linecap="round"/><path d="M98 34V14q0-6 6-6h4" stroke="#14465a" stroke-width="3" fill="none"/>
+            <g class="drops" fill="#5fb6d6">${[0, 1, 2].map(i => `<ellipse class="drop" cx="108" cy="14" rx="2.5" ry="3.5" style="animation-delay:${i * .4}s"/>`).join("")}</g>
+            <g fill="#fff" opacity=".8">${[[40, 1.2], [62, .5], [80, 1.8]].map(([x, d]) => `<circle class="bub" cx="${x}" cy="66" r="3" style="animation-delay:${d}s"/>`).join("")}</g></svg></div>
       </div>
       <div class="card soft"><h3>Und Getreide oder Wald?</h3><p>Manche Online-Rechner nennen dafür sehr hohe Zahlen pro Tag, oft ohne nachvollziehbare Quelle. Hayven zeigt nur Werte aus einer großen, begutachteten Studie. Klar ist: Eine vegane Ernährung braucht laut derselben Studie nur etwa ein Viertel der Fläche einer fleischreichen Ernährung.</p></div>
       <p class="muted small">${esc(D.ENV.src)} Tiere: Animal Charity Evaluators (2021). Alles sind Durchschnittswerte, im Einzelfall kann es mehr oder weniger sein.</p>`;
+  }
+
+  function herd(n, m) {
+    const pool = ["fisch", "huhn", "fisch", "schwein", "fisch", "ente", "fisch", "huhn"].concat(m === "vegan" ? ["kuh"] : []);
+    const k = Math.max(1, Math.min(12, Math.round(n)));
+    return Array.from({ length: k }, (_, i) => { const a = pool[i % pool.length], A = D.ART[a];
+      return `<svg viewBox="${A.vb}" class="pop" style="animation-delay:${.15 + i * .09}s">${A.svg(A.cols[i % A.cols.length])}</svg>`; }).join("") + (n > 12 ? `<span class="plus">+${Math.round(n - 12).toLocaleString("de-DE")}</span>` : "");
+  }
+  function animateCounts() {
+    const F = { num, co2: fCO2, l: fL };
+    $$("[data-count]").forEach(el => countUp(el, +el.dataset.count, 1400, F[el.dataset.f]));
   }
 
   function viewMehr() {
@@ -247,11 +269,11 @@
     $$("[data-ani]").forEach(b => b.onclick = () => animalSheet(b.dataset.ani));
     const on = (id, f) => { const el = $("#" + id); if (el) el.onclick = f; };
     on("checkin", checkinSheet);
-    $$("[data-kt]").forEach(b => b.onclick = () => { kTab = b.dataset.kt; render(); });
+    $$("[data-kt]").forEach(b => b.onclick = () => { kTab = b.dataset.kt; render(); animateCounts(); });
     $$("[data-kf]").forEach(b => b.onclick = () => { kFilter = b.dataset.kf; render(); });
     $$("[data-dyk]").forEach(b => b.onclick = () => { const d = D.DYK[+b.dataset.dyk]; S.dyk[d[0]] = d[1] === "oft" || b.dataset.g === d[1]; save(); const y = window.scrollY; render(); window.scrollTo(0, y); });
-    $$("[data-cm]").forEach(b => b.onclick = () => { cMode = b.dataset.cm; render(); });
-    $$("[data-cs]").forEach(b => b.onclick = () => { cDays = +b.dataset.cs; render(); });
+    $$("[data-cm]").forEach(b => b.onclick = () => { cMode = b.dataset.cm; render(); animateCounts(); });
+    $$("[data-cs]").forEach(b => b.onclick = () => { cDays = +b.dataset.cs; render(); animateCounts(); });
     on("dykReset", () => { S.dyk = {}; save(); render(); });
     $$("[data-mode]").forEach(b => b.onclick = () => { S.mode = b.dataset.mode; save(); render(); toast("Weg: " + wayWord()); });
     $$("[data-path]").forEach(b => b.onclick = () => { if (S.path === b.dataset.path) return; S.path = b.dataset.path; if (S.path === "werden") { S.start = today(); S.tasks = []; } else if (!S.since) S.since = today(); save(); render(); });
@@ -266,7 +288,7 @@
     on("resetYes", () => { S = fresh(); offset = 0; save(); tab = "hof"; render(); });
     on("resetNo", () => { $("#resetAsk").hidden = true; $("#reset").hidden = false; });
   }
-  $$("#nav [data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
+  $$("#nav [data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); if (tab === "hof" || tab === "wissen") animateCounts(); });
 
   /* ---------- Blätter (Modal) ---------- */
   function sheet(html, after) {
@@ -358,11 +380,12 @@
 
   /* ---------- Einstieg ---------- */
   const ob = { path: "bin", since: null, replay: false };
-  function countUp(el, to, ms) {
+  function countUp(el, to, ms, f) {
     if (!el) return;
-    if (reduce()) { el.textContent = Math.round(to).toLocaleString("de-DE"); return; }
+    f = f || (x => Math.round(x).toLocaleString("de-DE"));
+    if (reduce()) { el.textContent = f(to); return; }
     const t0 = performance.now();
-    const run = t => { const p = Math.min(1, (t - t0) / ms); el.textContent = Math.round(to * (1 - (1 - p) ** 3)).toLocaleString("de-DE"); if (p < 1) requestAnimationFrame(run); };
+    const run = t => { const p = Math.min(1, (t - t0) / ms); el.textContent = f(to * (1 - (1 - p) ** 3)); if (p < 1) requestAnimationFrame(run); };
     requestAnimationFrame(run);
   }
   function sunrise(walkers) {
