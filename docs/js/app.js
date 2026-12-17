@@ -24,7 +24,7 @@
 
   /* ---------- Zustand ---------- */
   const fresh = () => ({ v: 2, setup: false, path: "bin", mode: "vegan", farm: "Mein Hof", since: null, pre: 0, preDays: 0, start: null,
-    days: [], prog: 0, animals: [], comfort: null, test: false, offset: 0, tasks: [], notes: {}, done: {}, why: "", dykDay: null, dyk: {}, backup: null, shop: null, geo: false });
+    days: [], prog: 0, animals: [], comfort: null, test: false, offset: 0, tasks: [], notes: {}, done: {}, why: "", dykDay: null, dyk: {}, backup: null, shop: null, geo: false, name: "", pin: null, ava: null, locked: false, seen: null });
   let S = load();
   function load() {
     try {
@@ -41,7 +41,11 @@
     if (!s.animals.every(a => a && typeof a === "object" && D.ART[a.art])) return null;
     return Object.assign(fresh(), s);
   }
-  function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
+  function save() { S.seen = Date.now(); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
+  /* Anmeldung: mit PIN, nach Abmelden oder nach längerer Pause zeigt Hayven den Willkommens-Bildschirm */
+  const AWAY = 6 * 36e5;
+  let unlocked = !(S.setup && (S.pin || S.locked || (S.seen && Date.now() - S.seen > AWAY)));
+  let landed = false, hiddenAt = 0;
   offset = S.offset || 0;
 
   /* ---------- Abgeleitete Werte ---------- */
@@ -102,6 +106,39 @@
     return made;
   }
 
+  /* ---------- Icons, Gruß, Profilbild ---------- */
+  const IC = {
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+    home: '<path d="M3 20V10l9-6 9 6v10M9 20v-6h6v6"/>',
+    heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+    paw: '<circle cx="6.5" cy="11" r="2"/><circle cx="17.5" cy="11" r="2"/><circle cx="9.5" cy="6.5" r="2"/><circle cx="14.5" cy="6.5" r="2"/><path d="M8 18c0-3 2-5.5 4-5.5s4 2.5 4 5.5c0 2-2 2-4 2s-4 0-4-2z"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>',
+    play: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>',
+    flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/>',
+    out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    chev: '<path d="M9 6l6 6-6 6"/>',
+    flame: '<path d="M12 21c-4 0-7-3-7-7 0-4 4-6 4-10 3 2 4 4 4 6 1-1 2-2 2-4 2 2 4 5 4 8 0 4-3 7-7 7z"/>',
+    cal: '<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+    leaf: '<path d="M5 19C5 9 11 4 20 4c0 9-5 15-15 15zM5 19l8-8"/>',
+    drop: '<path d="M12 3s7 8 7 12a7 7 0 0 1-14 0c0-4 7-12 7-12z"/>',
+    sprout: '<path d="M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 12c0-4 3-7 8-7 0 5-3 7-8 7z"/>',
+    bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.6.6 1 1.4 1 2.5h6c0-1.1.4-1.9 1-2.5A6 6 0 0 0 12 3z"/>',
+    pill: '<path d="M10.5 3.5a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7z"/><path d="M7 7l7 7"/>',
+    bag: '<path d="M6 8h12l-1 12H7zM9 8V6a3 3 0 0 1 6 0v2"/>',
+    quest: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
+    save: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    quote: '<path d="M7 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6"/>'
+  };
+  const I = (k, c) => `<svg class="i ${c || ""}" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
+  const hello = () => { const h = new Date().getHours(); return h < 5 ? "Gute Nacht" : h < 11 ? "Guten Morgen" : h < 17 ? "Schön, dass du da bist" : h < 22 ? "Guten Abend" : "Gute Nacht"; };
+  const avaOf = () => S.animals.find(a => a.id === S.ava) || S.animals[0] || null;
+  const avatar = (w, cls) => { const a = avaOf();
+    return `<span class="ava ${cls || ""}" style="width:${w}px;height:${w}px">${a ? `<svg viewBox="${D.ART[a.art].vb}" aria-hidden="true">${D.ART[a.art].svg(a.col)}</svg>` : `<b>${esc((S.name || S.farm || "H").trim().charAt(0).toUpperCase())}</b>`}</span>`; };
+  /* PIN nur als Sperre auf diesem Gerät, nicht als echte Verschlüsselung */
+  const pinHash = p => { let h = 5381; for (const c of "hayven:" + p) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h.toString(36); };
+
   /* ---------- Szene ---------- */
   const LAND = [[120, 296], [240, 318], [350, 300], [180, 368], [300, 372], [410, 352], [70, 350], [400, 404], [290, 278], [190, 282], [60, 300], [120, 400]];
   const POND = [[470, 318], [520, 326], [495, 340], [548, 310], [452, 332], [512, 304], [538, 340], [478, 300], [560, 326], [500, 316]];
@@ -124,14 +161,15 @@
   }
 
   /* ---------- Ansichten ---------- */
-  let tab = "hof", kTab = "wissen", kFilter = "all", rCat = "all";
+  let tab = "hof", kTab = "wissen", kFilter = "all", rCat = "all", tFilter = "all";
   function render() {
-    if (!S.setup) return onboarding("story");
+    if (!S.setup) return landed ? onboarding("story") : landing();
+    if (!unlocked) return login();
     $("#nav").hidden = false;
-    document.body.classList.remove("dark-intro");
+    document.body.classList.remove("dark-intro", "auth");
     $$("#nav [data-tab]").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
     try {
-      $("#view").innerHTML = tab === "hof" ? viewHof() : tab === "tiere" ? viewTiere() : tab === "wissen" ? viewWissen() : tab === "rechner" ? `<header class="top"><h1>Rechner</h1></header>${calc()}` : tab === "alltag" ? viewAlltag() : viewMehr();
+      $("#view").innerHTML = tab === "hof" ? viewHof() : tab === "tiere" ? viewTiere() : tab === "wissen" ? viewWissen() : tab === "rechner" ? `<header class="top"><p class="eyebrow">Deine Wirkung</p><h1>Rechner</h1></header>${calc()}` : tab === "alltag" ? viewAlltag() : viewMehr();
       bind();
     } catch (e) { broken(e); }
   }
@@ -168,7 +206,7 @@
       ${S.done[st[0]] && st[4] ? `<p class="done">Erledigt, super!</p>` : ""}
       ${nDone ? `<details class="notes"><summary>Deine Antworten bisher</summary>${L.filter(x => S.notes[x[0]]).map(x => `<p><b>${esc(x[0])}:</b> ${esc([].concat(S.notes[x[0]]).join(", "))}</p>`).join("") || "<p class=\"muted\">Noch keine Antworten.</p>"}</details>` : ""}</div>`;
   }
-  const whyCard = () => S.why ? `<div class="card why-card"><p class="eyebrow">Dein Warum</p><p class="quote">„${esc(S.why)}“</p></div>` : "";
+  const whyCard = () => S.why ? `<div class="card dc why-card"><p class="eyebrow">${I("quote")}Dein Warum</p><p class="quote">„${esc(S.why)}“</p></div>` : "";
 
   /* Frage des Tages aus „Wusstest du?“ */
   function dykToday() {
@@ -180,7 +218,7 @@
   }
   function dykCard() {
     const d = dykToday(), i = D.DYK.indexOf(d), g = S.dyk[d[0]], a = ANS[d[1]];
-    return `<div class="card dyk today"><p class="eyebrow">Frage des Tages · Wusstest du?</p><h3>${esc(d[0])}: vegan, vegetarisch oder weder noch?</h3>
+    return `<div class="card dc dyk today"><p class="eyebrow">${I("quest")}Frage des Tages</p><h3>${esc(d[0])}: vegan, vegetarisch oder weder noch?</h3>
       ${g === undefined ? `<div class="chips">${[["vegan", "Vegan"], ["veggie", "Vegetarisch"], ["nein", "Weder noch"]].map(([k, t]) => `<button type="button" class="chip" id="qd-${k}" data-dyk="${i}" data-g="${k}">${t}</button>`).join("")}</div>`
         : `<p class="ans ${a[1]}"><b>${a[0]}</b>${d[1] === "oft" ? "" : g ? " · richtig!" : " · knapp daneben"}</p><p>${esc(d[2])}</p>`}</div>`;
   }
@@ -190,27 +228,34 @@
     const k = dailyKnow();
     const c = S.comfort && S.comfort.day === today() ? S.animals.find(a => a.id === S.comfort.id) : null;
     const sub = S.path === "bin" && S.since && S.since < S.start ? Cap(wayWord()) + " seit " + fmt(S.since) : "Tag " + dayNo();
-    return `<header class="top"><div><p class="eyebrow">${esc(S.farm)} · ${sub}</p><h1>${S.animals.length} ${S.animals.length === 1 ? "Tier lebt" : "Tiere leben"} auf deinem Hof</h1></div></header>
-    <div class="scene" id="scene">${scene()}</div>
-    <div class="stats">
-      <div><b>${num(saved())}</b><span>Tiere verschont</span></div>
-      <div><b>${goodDays().toLocaleString("de-DE")}</b><span>gute Tage</span></div>
-      <div><b>${streak().toLocaleString("de-DE")}</b><span>in Folge</span></div>
+    const pct = Math.round(S.prog * 100), R = 34, C = 2 * Math.PI * R;
+    const card = (cls, icon, eyebrow, inner) => `<div class="card dc ${cls}"><p class="eyebrow">${I(icon)}${eyebrow}</p>${inner}</div>`;
+    const disc = [dykCard(), k ? card("know", "bulb", "Wissen für heute", `<h3>${esc(k[2])}</h3><p>${esc(k[3])}</p>`) : "", whyCard()].filter(Boolean);
+    return `<header class="hello"><div><p class="eyebrow">${hello()}${S.name ? ", " + esc(S.name) : ""}</p><h1>${esc(S.farm)}</h1></div>
+      <button type="button" class="ava-btn" id="toProfile" aria-label="Dein Profil">${avatar(46)}</button></header>
+    <div class="scene hero" id="scene">${scene()}<div class="scene-tags"><span class="pill">${I("paw")}${S.animals.length} ${S.animals.length === 1 ? "Tier" : "Tiere"}</span><span class="pill">${I("sprout")}${sub}</span></div></div>
+    <section class="impact" aria-label="Deine Wirkung">
+      <div class="imp-main"><span class="imp-ic">${I("heart")}</span><div><b data-count="${saved()}" data-f="num">${num(saved())}</b><span>Tiere verschont</span></div></div>
+      <div class="imp-grid">
+        <div class="g1">${I("cal")}<b>${goodDays().toLocaleString("de-DE")}</b><span>gute Tage</span></div>
+        <div class="g2">${I("flame")}<b>${streak().toLocaleString("de-DE")}</b><span>in Folge</span></div>
+        <div class="g3">${I("leaf")}<b data-count="${envSaved("co2")}" data-f="co2">${fCO2(envSaved("co2"))}</b><span>CO₂ gespart</span></div>
+        <div class="g4">${I("drop")}<b data-count="${envSaved("water")}" data-f="l">${fL(envSaved("water"))}</b><span>Wasser gespart</span></div>
+      </div>
+    </section>
+    <h2 class="sh">Heute</h2>
+    <div class="card today-card">
+      <div class="ring" role="img" aria-label="Nächstes Tier zu ${pct} Prozent">
+        <svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="${R}" class="rbg"/><circle cx="40" cy="40" r="${R}" class="rfg" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - S.prog)).toFixed(1)}"/></svg><b>${pct}%</b></div>
+      <div class="tc-t"><h3>Nächstes Tier</h3><p>${e ? (e.f >= 1 ? "Heute geschafft." : e.f > 0 ? (S.path === "werden" ? Math.round(e.f * 3) + " von 3 Mahlzeiten heute." : "Heute fast geschafft.") : "Heute nicht, morgen wieder.") + " " : ""}Noch etwa ${left} gute ${left === 1 ? "Tag" : "Tage"}, dann zieht es ein.</p></div>
+      ${!e || S.test ? `<button class="btn" id="checkin" type="button">${e ? "Nächsten Tag eintragen (Test)" : "Abendrunde: Wie war dein Tag?"}</button>` : `<p class="done tc-done">${I("heart")}Bis morgen!</p>`}
     </div>
-    <div class="env"><div><svg class="ico leaf" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19C5 9 11 4 20 4c0 9-5 15-15 15zM5 19l8-8" fill="#5ea53e" stroke="#2f6b2a" stroke-width="1.5"/></svg><b data-count="${envSaved("co2")}" data-f="co2">${fCO2(envSaved("co2"))}</b><span>CO₂ gespart</span></div><div><svg class="ico drip" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s7 8 7 12a7 7 0 0 1-14 0c0-4 7-12 7-12z" fill="#5fb6d6" stroke="#14465a" stroke-width="1.5"/></svg><b data-count="${envSaved("water")}" data-f="l">${fL(envSaved("water"))}</b><span>Wasser gespart</span></div></div>
     ${c ? `<div class="card comfort">${pic(c, 56)}<p>${esc(pick(D.COMFORT).replaceAll("{n}", c.n))}${S.why ? `<br><span class="muted">Und denk an dein Warum: „${esc(S.why)}“</span>` : ""}</p></div>` : ""}
-    ${whyCard()}
     ${startCard()}
-    <div class="card">
-      <div class="row"><h2>Nächstes Tier</h2><span class="muted">${Math.round(S.prog * 100)} %</span></div>
-      <div class="bar"><i style="width:${Math.round(S.prog * 100)}%"></i></div>
-      <p class="muted">Noch etwa ${left} gute ${left === 1 ? "Tag" : "Tage"}, dann zieht ein Tier ein.</p>
-      ${e ? `<p class="done">Heute eingetragen: ${e.f >= 1 ? "geschafft" : e.f > 0 ? (S.path === "werden" ? Math.round(e.f * 3) + " von 3 Mahlzeiten" : "fast geschafft") : "heute nicht"}.${S.test ? "" : " Bis morgen!"}</p>` : ""}
-      ${!e || S.test ? `<button class="btn" id="checkin" type="button">${e ? "Nächsten Tag eintragen (Test)" : "Abendrunde: Wie war dein Tag?"}</button>` : ""}
-    </div>
-    ${backupDue() ? `<div class="card hint"><p>${S.animals.length} Tiere leben schon auf deinem Hof. Sichere ihn, damit keins verloren geht.</p><button class="btn small ghost" type="button" id="bkGo">Jetzt sichern</button></div>` : ""}
-    ${dykCard()}
-    ${k ? `<div class="card know"><p class="eyebrow">Wissen für heute</p><h3>${esc(k[2])}</h3><p>${esc(k[3])}</p></div>` : ""}`;
+    ${backupDue() ? `<button type="button" class="banner" id="bkGo">${I("save")}<span><b>Hof sichern</b><small>${S.animals.length} Tiere leben schon hier. Sichere sie, damit keins verloren geht.</small></span>${I("chev")}</button>` : ""}
+    ${!S.name ? `<button type="button" class="banner soft" id="toProfile2">${I("user")}<span><b>Profil vervollständigen</b><small>Name, Profilbild und PIN für deinen Hof</small></span>${I("chev")}</button>` : ""}
+    <h2 class="sh">Entdecken</h2>
+    <div class="carousel">${disc.join("")}</div>`;
   }
   function dailyKnow() {
     const L = D.KNOW.filter(k => k[1] === "both" || k[1] === S.mode); if (!L.length) return null;
@@ -219,8 +264,11 @@
 
   function viewTiere() {
     if (!S.animals.length) return `<header class="top"><h1>Deine Tiere</h1></header><p class="muted">Noch niemand da. Nach deiner ersten Abendrunde zieht das erste Tier ein.</p>`;
-    const L = S.animals.slice().reverse(), pre = S.animals.filter(a => a.pre).length, more = Math.round(S.pre) - pre;
-    return `<header class="top"><h1>Deine Tiere</h1><p class="muted">${S.animals.length} Tiere · tippe eins an, um seine Geschichte zu lesen</p></header>
+    const kinds = [...new Set(S.animals.map(a => a.art))];
+    if (tFilter !== "all" && !kinds.includes(tFilter)) tFilter = "all";
+    const L = S.animals.slice().reverse().filter(a => tFilter === "all" || a.art === tFilter), pre = S.animals.filter(a => a.pre).length, more = Math.round(S.pre) - pre;
+    return `<header class="top"><p class="eyebrow">${esc(S.farm)}</p><h1>Deine Tiere</h1><p class="muted">${S.animals.length} Tiere · tippe eins an, um seine Geschichte zu lesen</p></header>
+    ${kinds.length > 1 ? `<div class="chips scroll">${[["all", "Alle", S.animals.length]].concat(kinds.map(k => [k, D.ART[k].n, S.animals.filter(a => a.art === k).length])).map(([k, n, c]) => `<button type="button" class="chip" data-tf="${k}" aria-pressed="${tFilter === k}">${esc(n)}<span class="cnt">${c}</span></button>`).join("")}</div>` : ""}
     ${more > 0 ? `<div class="card soft"><p>Seit ${fmt(S.since)} hast du etwa ${Math.round(S.pre).toLocaleString("de-DE")} Tiere verschont. ${pre} von ihnen leben stellvertretend auf deinem Hof, die anderen ${more.toLocaleString("de-DE")} leben irgendwo da draußen weiter.</p></div>` : ""}
     <div class="grid">${L.map(a => { const o = chOpen(a); return `<button type="button" class="ani" data-ani="${a.id}" id="ani-${a.id}">${pic(a, 84)}<b>${esc(a.n)}</b><span class="muted">${esc(D.ART[a.art].n)} · ${esc(a.trait)}</span><span class="hearts" aria-label="${o} von 5 Kapiteln">${"♥".repeat(o)}${"♡".repeat(5 - o)}</span></button>`; }).join("")}</div>`;
   }
@@ -231,8 +279,9 @@
     let body = "";
     if (kTab === "wissen") {
       body = `<div class="chips">${[["all", "Alle"], ["tiere", "Tiere"], ["naehr", "Nährstoffe"], ["alltag", "Alltag"]].map(([k, n]) => `<button type="button" class="chip" id="kf-${k}" data-kf="${k}" aria-pressed="${kFilter === k}">${n}</button>`).join("")}</div>
-      <div class="card soft"><h3>Warum ist vegan kaum mehr als vegetarisch?</h3><p>${esc(D.WHY.count)}</p><p>${esc(D.WHY.time)}</p></div>
-      <div class="list">${D.KNOW.filter(k => (k[1] === "both" || k[1] === S.mode) && (kFilter === "all" || k[0] === kFilter)).map(k => `<div class="card"><p class="eyebrow">${{ tiere: "Tiere", naehr: "Nährstoffe", alltag: "Alltag" }[k[0]]}</p><h3>${esc(k[2])}</h3><p>${esc(k[3])}</p></div>`).join("")}</div>
+      <div class="list kn-list">
+        <details class="kn kn-why"><summary><span class="kic">${I("bulb")}</span><span class="kt"><small>Gut zu wissen</small><b>Warum ist vegan kaum mehr als vegetarisch?</b></span>${I("chev", "chev")}</summary><div class="kb"><p>${esc(D.WHY.count)}</p><p>${esc(D.WHY.time)}</p></div></details>
+        ${D.KNOW.filter(k => (k[1] === "both" || k[1] === S.mode) && (kFilter === "all" || k[0] === kFilter)).map(k => `<details class="kn kn-${k[0]}"><summary><span class="kic">${I({ tiere: "paw", naehr: "pill", alltag: "bag" }[k[0]])}</span><span class="kt"><small>${{ tiere: "Tiere", naehr: "Nährstoffe", alltag: "Alltag" }[k[0]]}</small><b>${esc(k[2])}</b></span>${I("chev", "chev")}</summary><div class="kb"><p>${esc(k[3])}</p></div></details>`).join("")}</div>
       <p class="muted small">Die Nährstoff-Karten orientieren sich an der Deutschen Gesellschaft für Ernährung. Bei gesundheitlichen Fragen hol dir bitte ärztlichen Rat.</p>`;
     } else if (kTab === "dyk") {
       const n = Object.keys(S.dyk).length, ok = Object.values(S.dyk).filter(Boolean).length;
@@ -253,7 +302,7 @@
       <p class="muted small">${recipesFor().filter(r => rCat === "all" || r[5] === rCat).length} Rezepte${S.mode === "veggie" ? ", vegane und vegetarische" : ", alle vegan"}</p>
       <div class="list">${recipesFor().filter(r => rCat === "all" || r[5] === rCat).map(r => `<details class="card recipe"><summary><span><p class="eyebrow">${r[1]} Min. · ${r[2] === "vegan" ? "vegan" : "vegetarisch"}</p><h3>${esc(r[0])}</h3></span></summary><ul>${r[3].map(i => `<li>${esc(i)}</li>`).join("")}</ul><p>${esc(r[4])}</p><button type="button" class="btn small ghost" data-rshop="${recipesFor().indexOf(r)}">Auf den Einkaufszettel</button></details>`).join("")}</div>`;
     }
-    return `<header class="top"><h1>Wissen</h1></header>${seg}${body}`;
+    return `<header class="top"><p class="eyebrow">Lernen & Kochen</p><h1>Wissen</h1></header>${seg}${body}`;
   }
 
   /* Rechner: was man in einer Zeitspanne schont */
@@ -297,25 +346,141 @@
     $$("[data-count]").forEach(el => countUp(el, +el.dataset.count, 1400, F[el.dataset.f]));
   }
 
+  const lrow = (ic, t, v, id, cls) => `<button type="button" class="lrow ${cls || ""}" id="${id}"><span class="lic">${I(ic)}</span><span class="lt"><b>${t}</b>${v ? `<small>${esc(v)}</small>` : ""}</span>${I("chev", "chev")}</button>`;
   function viewMehr() {
-    const y = yearOf();
+    const y = yearOf(), a = avaOf();
+    const since = S.path === "bin" && S.since ? Cap(wayWord()) + " seit " + fmt(S.since) : "Im " + (S.mode === "vegan" ? "Vegan" : "Veggie") + "-Start, Tag " + dayNo();
     return `<header class="top"><h1>Mehr</h1></header>
-    <div class="card"><h3>Dein Weg</h3><div class="seg">${[["vegan", "Vegan"], ["veggie", "Vegetarisch"]].map(([k, n]) => `<button type="button" id="mode-${k}" data-mode="${k}" aria-selected="${S.mode === k}">${n}</button>`).join("")}</div>
-      <p class="muted">Etwa ${y} Tiere im Jahr, ${num(y / 52)} pro Woche, ${num(y / 365)} pro Tag.</p>
+    <button type="button" class="card profile" id="pfAva2">${avatar(68, "big")}<span class="pf-t"><b>${esc(S.name || "Dein Profil")}</b><small>${esc(S.farm)} · ${esc(since)}</small><small>${S.animals.length} Tiere · ${goodDays().toLocaleString("de-DE")} gute Tage</small></span>${I("chev", "chev")}</button>
+    <h2 class="sh">Profil</h2>
+    <div class="group">
+      ${lrow("user", "Dein Name", S.name || "Noch nicht festgelegt", "pfName")}
+      ${lrow("paw", "Profilbild", a ? a.n + " (" + D.ART[a.art].n + ")" : "Erscheint mit deinem ersten Tier", "pfAva")}
+      ${lrow("home", "Name deines Hofs", S.farm, "pfFarm")}
+      ${lrow("quote", "Dein Warum", S.why || "Noch nicht festgelegt", "pfWhy")}
+      ${lrow("lock", "PIN-Schutz", S.pin ? "An: Hayven fragt beim Öffnen nach deiner PIN" : "Aus", "pfPin")}
+    </div>
+    <h2 class="sh">Dein Weg</h2>
+    <div class="card"><div class="seg">${[["vegan", "Vegan"], ["veggie", "Vegetarisch"]].map(([k, n]) => `<button type="button" id="mode-${k}" data-mode="${k}" aria-selected="${S.mode === k}">${n}</button>`).join("")}</div>
+      <p class="muted small">Etwa ${y} Tiere im Jahr, ${num(y / 52)} pro Woche, ${num(y / 365)} pro Tag.</p>
       <div class="seg">${[["bin", "Ich lebe schon so"], ["werden", "Ich fange gerade an"]].map(([k, n]) => `<button type="button" id="path-${k}" data-path="${k}" aria-selected="${S.path === k}">${n}</button>`).join("")}</div>
       ${S.path === "bin" ? `<form id="sinceF" class="inline end"><label class="field grow" for="sinceIn">Seit wann?<input type="date" id="sinceIn" max="${today()}" value="${S.since || today()}"></label><button class="btn small" type="submit">Speichern</button></form><p class="muted small">Ein früheres Datum holt weitere Tiere auf deinen Hof. Tiere, die schon da sind, bleiben.</p>` : ""}</div>
-    <div class="card"><h3>Dein Warum</h3><form id="whyF" class="stepf"><textarea id="whyIn" rows="2" maxlength="200" aria-label="Dein Warum" placeholder="Ich mache das, weil …">${esc(S.why)}</textarea><button class="btn small" type="submit">Speichern</button></form><p class="muted small">Erscheint auf deinem Hof und erinnert dich an schweren Tagen.</p></div>
-    <div class="card"><h3>Name deines Hofs</h3><form id="farmF" class="inline"><input id="farmName" maxlength="24" value="${esc(S.farm)}" aria-label="Name deines Hofs"><button class="btn small" type="submit">Speichern</button></form></div>
+    <h2 class="sh">Daten & Sicherung</h2>
     ${backupCard()}
-    <div class="card"><h3>App neu laden</h3><p class="muted">Hilft, wenn nach einem Update etwas nicht richtig angezeigt wird. Dein Hof bleibt erhalten.</p><button class="btn ghost" type="button" id="hardReload2">Neu laden</button></div>
-    <div class="card"><h3>Einstieg noch einmal ansehen</h3><button class="btn ghost" type="button" id="replay">Einstieg abspielen</button></div>
-    <div class="card"><h3>Testmodus</h3><p class="muted">Mehrere Tage hintereinander eintragen, um Einzüge und Kapitel auszuprobieren.</p>
-      <label class="toggle"><input type="checkbox" id="testT" ${S.test ? "checked" : ""}> Testmodus an</label></div>
-    <div class="card"><h3>Neu anfangen</h3><p class="muted">Löscht deinen Hof mit allen Tieren auf diesem Gerät.</p><button class="btn ghost" type="button" id="reset">Hof zurücksetzen</button><div id="resetAsk" hidden><p><b>Wirklich alles löschen?</b></p><div class="row2"><button class="btn danger" type="button" id="resetYes">Ja, löschen</button><button class="btn ghost" type="button" id="resetNo">Abbrechen</button></div></div></div>
+    <h2 class="sh">App</h2>
+    <div class="group">
+      ${lrow("refresh", "App neu laden", "Hilft, wenn nach einem Update etwas hakt", "hardReload2")}
+      ${lrow("play", "Einstieg noch einmal ansehen", "", "replay")}
+      <label class="lrow"><span class="lic">${I("flask")}</span><span class="lt"><b>Testmodus</b><small>Mehrere Tage hintereinander eintragen</small></span><input type="checkbox" class="sw" id="testT" ${S.test ? "checked" : ""}></label>
+    </div>
+    <div class="group">
+      ${lrow("out", "Abmelden", "Zurück zum Anmeldebildschirm", "logout")}
+      ${lrow("trash", "Hof zurücksetzen", "Löscht alles auf diesem Gerät", "reset", "danger")}
+    </div>
     <p class="muted small">Restaurants: © OpenStreetMap-Mitwirkende. Produkte und Preise: Open Prices (Open Food Facts), beide unter ODbL. Preise sind von Nutzern erfasst und können abweichen.</p>
     <p class="muted small">Hayven · Zahlen: Animal Charity Evaluators (2021), weltweiter Durchschnitt, nur Wirbeltiere: etwa 105 Tiere im Jahr bei rein pflanzlicher Ernährung. Für vegetarisch sind Legehennen, Küken und anteilig Milchkühe abgezogen. Schätzungen reichen je nach Methode von etwa 37 bis 200 Tieren im Jahr.</p>`;
   }
 
+  /* ---------- Profil-Blätter ---------- */
+  function textSheet(title, hint, val, max, multi, onSave) {
+    sheet(`<h2>${title}</h2>${hint ? `<p class="muted">${hint}</p>` : ""}<form id="tsF" class="stepf">${multi ? `<textarea id="tsIn" rows="3" maxlength="${max}" aria-label="${title}">${esc(val)}</textarea>` : `<input id="tsIn" maxlength="${max}" value="${esc(val)}" aria-label="${title}">`}
+      <div class="row2"><button class="btn" type="submit">Speichern</button><button class="btn ghost" type="button" data-close>Abbrechen</button></div></form>`, () => {
+      $("#tsF").onsubmit = e => { e.preventDefault(); onSave($("#tsIn").value.trim()); save(); close(); toast("Gespeichert"); };
+    });
+  }
+  function avaSheet() {
+    if (!S.animals.length) return toast("Dein erstes Tier wird dein Profilbild");
+    const cur = avaOf();
+    sheet(`<h2>Profilbild</h2><p class="muted">Wähle eins deiner Tiere. Es begrüßt dich beim Öffnen.</p>
+      <div class="avagrid">${S.animals.slice().reverse().map(a => `<button type="button" class="avapick" data-av="${a.id}" aria-pressed="${cur && cur.id === a.id}">${pic(a, 64)}<small>${esc(a.n)}</small></button>`).join("")}</div>
+      <button class="btn ghost" type="button" data-close>Fertig</button>`, () => {
+      $$("[data-av]").forEach(b => b.onclick = () => { S.ava = b.dataset.av; save(); $$("[data-av]").forEach(x => x.setAttribute("aria-pressed", x === b)); toast("Profilbild gespeichert"); });
+    });
+  }
+  function pinSheet() {
+    if (S.pin) return sheet(`<h2>PIN-Schutz</h2><p class="muted">Hayven fragt beim Öffnen nach deiner PIN. Die PIN schützt deinen Hof auf diesem Gerät vor neugierigen Blicken.</p>
+      <div class="row2"><button class="btn" type="button" id="pinNew">PIN ändern</button><button class="btn ghost" type="button" id="pinOff">PIN entfernen</button></div><button class="btn ghost" type="button" data-close>Abbrechen</button>`, () => {
+      $("#pinNew").onclick = () => { S.pin = null; pinSheet(); };
+      $("#pinOff").onclick = () => { S.pin = null; save(); close(); toast("PIN entfernt"); };
+    });
+    sheet(`<h2>PIN festlegen</h2><p class="muted">Vier Ziffern. Hayven fragt beim Öffnen danach. Sie liegt nur auf diesem Gerät. Wenn du sie vergisst, hilft deine Sicherung.</p>
+      <form id="pinF" class="stepf"><label class="field" for="pin1">Neue PIN<input id="pin1" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label>
+      <label class="field" for="pin2">PIN wiederholen<input id="pin2" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required></label>
+      <p class="warn" id="pinMsg" aria-live="polite"></p>
+      <div class="row2"><button class="btn" type="submit">PIN speichern</button><button class="btn ghost" type="button" data-close>Abbrechen</button></div></form>`, () => {
+      $("#pinF").onsubmit = e => { e.preventDefault(); const a = $("#pin1").value, b = $("#pin2").value;
+        if (!/^\d{4}$/.test(a)) { $("#pinMsg").textContent = "Bitte genau vier Ziffern."; return; }
+        if (a !== b) { $("#pinMsg").textContent = "Die beiden PINs sind verschieden."; return; }
+        S.pin = pinHash(a); save(); close(); toast("PIN ist aktiv"); };
+    });
+  }
+  function resetSheet() {
+    sheet(`<h2>Hof zurücksetzen?</h2><p>Das löscht ${esc(S.farm)} mit allen ${S.animals.length} Tieren auf diesem Gerät. Das lässt sich nur mit einer Sicherung rückgängig machen.</p>
+      <div class="row2"><button class="btn danger" type="button" id="resetYes">Ja, alles löschen</button><button class="btn ghost" type="button" data-close>Abbrechen</button></div>`, () => {
+      $("#resetYes").onclick = () => { S = fresh(); offset = 0; save(); tab = "hof"; landed = false; unlocked = true; $("#modal").innerHTML = ""; render(); };
+    });
+  }
+
+  /* ---------- Willkommen und Anmeldung ---------- */
+  function landing() {
+    $("#nav").hidden = true;
+    document.body.classList.add("dark-intro");
+    const W = [["schwein", 180, 330, 1.5, "#f3b6b0"], ["huhn", 290, 344, 1.35, "#fff"], ["kuh", 410, 322, 1.4, "#fff"], ["ente", 520, 340, 1.2, "#fff"]];
+    $("#view").innerHTML = `<div class="story landing">
+      <div class="brand line" style="animation-delay:.1s"><b>Hayven</b><span>dein Lebenshof</span></div>
+      <div class="scene land-scene line" style="animation-delay:.5s"><svg viewBox="0 0 640 440" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="lsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2c4f"/><stop offset="1" stop-color="#e9a66b"/></linearGradient></defs>
+        <rect width="640" height="440" fill="url(#lsky)"/><circle cx="520" cy="210" r="46" fill="#ffc94a" opacity=".95"/>
+        <g fill="#fff">${[[60, 40], [140, 90], [250, 30], [330, 80], [430, 50], [590, 36], [600, 110]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8"/>`).join("")}</g>
+        ${HILLS(false)}${BARN("Hayven")}${FENCE}
+        ${W.map(([k, x, y, sc], i) => D.ART[k] ? `<g transform="translate(${x} ${y}) scale(${sc})"><g class="pop" style="animation-delay:${1 + i * .25}s"><g class="bob">${D.ART[k].svg(D.ART[k].cols[0])}</g></g></g>` : "").join("")}
+      </svg></div>
+      <p class="line lead" style="animation-delay:1s">Jeder vegane oder vegetarische Tag bringt ein gerettetes Tier auf deinen Hof.</p>
+      <div class="line land-btns" style="animation-delay:1.5s">
+        <button class="btn light" id="lNew" type="button">Neu hier? Hof gründen</button>
+        <button class="btn ghost-l" id="lOld" type="button">Ich habe schon einen Hof</button></div>
+    </div>`;
+    $("#lNew").onclick = () => { landed = true; onboarding("story"); };
+    $("#lOld").onclick = restoreSheet;
+  }
+  let pinBuf = "";
+  function login() {
+    $("#nav").hidden = true;
+    document.body.classList.remove("dark-intro"); document.body.classList.add("auth");
+    window.scrollTo(0, 0);
+    pinBuf = "";
+    const pinMode = !!S.pin;
+    $("#view").innerHTML = `<div class="auth-wrap ${pinMode ? "auth-pin" : ""}">
+      <div class="scene auth-scene">${scene()}</div>
+      <div class="auth-card">
+        ${avatar(88, "big ring-ava")}
+        <p class="eyebrow">${hello()}</p>
+        <h1>Willkommen zurück${S.name ? ",<br>" + esc(S.name) : ""}</h1>
+        <p class="muted">${esc(S.farm)} · ${S.animals.length} ${S.animals.length === 1 ? "Tier wartet" : "Tiere warten"} auf dich</p>
+        ${pinMode ? `<p class="small muted">Gib deine PIN ein</p><div class="pin" id="pinDots" aria-hidden="true">${"<i></i>".repeat(4)}</div><p class="warn" id="pinErr" aria-live="polite"></p>
+          <div class="keys">${["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del"].map(k => k === "" ? "<span></span>" : `<button type="button" class="key" data-key="${k}" aria-label="${k === "del" ? "Löschen" : k}">${k === "del" ? "⌫" : k}</button>`).join("")}</div>`
+          : `<button class="btn" id="enter" type="button">Zu meinem Hof</button>`}
+        <div class="auth-links">${pinMode ? `<button class="linkbtn" id="forgot" type="button">PIN vergessen?</button>` : ""}<button class="linkbtn" id="other" type="button">Anderen Hof laden</button></div>
+      </div></div>`;
+    const enter = () => { unlocked = true; S.locked = false; save(); document.body.classList.remove("auth"); tab = "hof"; render(); animateCounts(); };
+    if ($("#enter")) $("#enter").onclick = enter;
+    $("#other").onclick = restoreSheet;
+    if ($("#forgot")) $("#forgot").onclick = () => sheet(`<h2>PIN vergessen?</h2><p>Deine PIN liegt nur auf diesem Gerät, darum kann Hayven sie nicht zurücksetzen.</p><p class="muted">Hast du eine Sicherung, lade sie über „Anderen Hof laden“. Sonst kannst du den Hof auf diesem Gerät zurücksetzen und neu beginnen.</p>
+      <button class="btn ghost" type="button" id="fgReset">Hof zurücksetzen</button><button class="btn" type="button" data-close>Zurück</button>`, () => { $("#fgReset").onclick = resetSheet; });
+    const dots = () => $$("#pinDots i").forEach((d, i) => d.classList.toggle("on", i < pinBuf.length));
+    const press = k => {
+      if (!$("#pinDots")) return;
+      if (k === "del") pinBuf = pinBuf.slice(0, -1); else if (pinBuf.length < 4) pinBuf += k;
+      dots();
+      if (pinBuf.length === 4) {
+        if (pinHash(pinBuf) === S.pin) { $("#pinDots").classList.add("ok"); setTimeout(enter, 220); }
+        else { const p = $("#pinDots"); p.classList.remove("shake"); void p.offsetWidth; p.classList.add("shake"); $("#pinErr").textContent = "Die PIN stimmt nicht."; pinBuf = ""; setTimeout(dots, 300); }
+      }
+    };
+    $$("[data-key]").forEach(b => b.onclick = () => press(b.dataset.key));
+    login.press = press;
+  }
+  document.addEventListener("keydown", e => { if (!login.press || !$("#pinDots") || $("#modal").innerHTML) return; if (/^\d$/.test(e.key)) login.press(e.key); else if (e.key === "Backspace") login.press("del"); });
 
   /* ---------- Alltag: Einkaufszettel und Karte ---------- */
   let aTab = "liste", mapView = null, mapFilter = "all", mapHits = [], mapMsg = "";
@@ -737,12 +902,12 @@
     sheet(`<h2>Sicherung laden?</h2><p>„${esc(s.farm)}“ mit ${s.animals.length} ${s.animals.length === 1 ? "Tier" : "Tieren"} und ${s.days.length} eingetragenen Tagen.</p>
       <p class="muted">Dein jetziger Hof auf diesem Gerät wird dabei ersetzt.</p>
       <div class="row2"><button class="btn" type="button" id="bkYes">Ja, laden</button><button class="btn ghost" type="button" id="bkNo">Abbrechen</button></div>`,
-      () => { $("#bkNo").onclick = () => { $("#modal").innerHTML = ""; if (S.setup) render(); }; $("#bkYes").onclick = () => { S = s; S.backup = today(); offset = S.offset || 0; save(); queue = []; tab = "hof"; close(); window.scrollTo(0, 0); toast("Dein Hof ist wieder da"); }; });
+      () => { $("#bkNo").onclick = () => { $("#modal").innerHTML = ""; if (S.setup) render(); }; $("#bkYes").onclick = () => { S = s; S.backup = today(); S.locked = false; unlocked = true; landed = true; offset = S.offset || 0; save(); queue = []; tab = "hof"; close(); window.scrollTo(0, 0); toast("Dein Hof ist wieder da"); }; });
   }
 
   /* Neues Gerät: Sicherung schon im Einstieg laden */
   function restoreSheet() {
-    sheet(`<h2>Deinen Hof zurückholen</h2><p class="muted">Wähle die Sicherungsdatei aus oder füge deinen Sicherungscode ein.</p>
+    sheet(`<h2>Mit deinem Hof anmelden</h2><p class="muted">Hayven speichert deinen Hof auf deinem Gerät. Auf einem neuen Gerät meldest du dich mit deiner Sicherungsdatei oder deinem Sicherungscode an. Beides findest du unter Mehr → Sicherung.</p>
       <button class="btn" type="button" id="rsFile">Sicherungsdatei wählen</button><input type="file" id="rsIn" accept=".json,application/json" hidden>
       <textarea id="rsCode" rows="3" aria-label="Sicherungscode einfügen" placeholder="Sicherungscode hier einfügen"></textarea>
       <div class="row2"><button class="btn ghost" type="button" id="rsRead">Code einlesen</button><button class="btn ghost" type="button" id="rsNo">Abbrechen</button></div>`, () => {
@@ -785,14 +950,22 @@
     on("bkCopy", backupCopy);
     on("bkLoad", () => $("#bkFile").click());
     on("bkRead", () => backupRead($("#bkCode").value));
-    on("bkGo", () => { tab = "mehr"; render(); const c = $("#backupCard"); if (c) c.scrollIntoView(); });
+    on("bkGo", () => { tab = "mehr"; render(); const c = $("#backupCard"); if (c) c.scrollIntoView({ block: "center" }); });
     const bf = $("#bkFile"); if (bf) bf.onchange = () => { const fl = bf.files[0]; if (!fl) return; fl.text().then(backupRead); bf.value = ""; };
     const f = $("#farmF"); if (f) f.onsubmit = e => { e.preventDefault(); const v = $("#farmName").value.trim(); if (v) { S.farm = v; save(); toast("Gespeichert"); } };
     const sf = $("#sinceF"); if (sf) sf.onsubmit = e => { e.preventDefault(); const v = $("#sinceIn").value; if (!v || v > today()) return; const made = applySince(v); save(); render(); toast(made.length ? made.length + " Tiere sind neu eingezogen" : "Gespeichert"); };
     const t = $("#testT"); if (t) t.onchange = () => { S.test = t.checked; save(); };
-    on("reset", () => { $("#resetAsk").hidden = false; $("#reset").hidden = true; });
-    on("resetYes", () => { S = fresh(); offset = 0; save(); tab = "hof"; render(); });
-    on("resetNo", () => { $("#resetAsk").hidden = true; $("#reset").hidden = false; });
+    on("reset", resetSheet);
+    on("logout", () => { S.locked = true; unlocked = false; save(); render(); });
+    on("toProfile", () => { tab = "mehr"; render(); window.scrollTo(0, 0); });
+    on("toProfile2", () => { tab = "mehr"; render(); window.scrollTo(0, 0); });
+    on("pfName", () => textSheet("Dein Name", "So begrüßt dich Hayven.", S.name, 20, false, v => { S.name = v; }));
+    on("pfFarm", () => textSheet("Name deines Hofs", "", S.farm, 24, false, v => { if (v) S.farm = v; }));
+    on("pfWhy", () => textSheet("Dein Warum", "Erscheint auf deinem Hof und erinnert dich an schweren Tagen.", S.why, 200, true, v => { S.why = v; S.notes[D.START[0][0]] = v || undefined; }));
+    on("pfAva", avaSheet);
+    on("pfAva2", avaSheet);
+    on("pfPin", pinSheet);
+    $$("[data-tf]").forEach(b => b.onclick = () => { tFilter = b.dataset.tf; render(); });
     $$("[data-rshop]").forEach(b => b.onclick = e => { e.preventDefault(); const r = recipesFor()[+b.dataset.rshop]; const o = addItems(r[3].join(", "), r[0]); toast(o.added ? `${o.added} Zutaten auf dem Zettel für ${storeOf(shop().store)[1]}` : "Steht schon alles drauf"); });
     bindAlltag();
   }
@@ -1122,15 +1295,15 @@
       $("#on3").onclick = () => { if (si) { const v = si.value; ob.since = v && v <= today() ? v : today(); } onboarding("name"); };
     } else if (step === "name") {
       V.innerHTML = `<div class="intro"><p class="eyebrow">Schritt 3 von 3</p><h1>Wie soll dein Hof heißen?</h1>
-        <form id="on4f"><label class="field" for="farmIn">Name deines Hofs<input id="farmIn" maxlength="24" value="${esc(S.farm)}"></label>
+        <form id="on4f" class="stepf"><label class="field" for="nameIn">Dein Vorname <span class="muted small">(freiwillig)</span><input id="nameIn" maxlength="20" autocomplete="given-name" value="${esc(S.name)}"></label><label class="field" for="farmIn">Name deines Hofs<input id="farmIn" maxlength="24" value="${esc(S.farm)}"></label>
         <p class="muted">Jeden Abend fragt dich Hayven kurz, wie dein Tag war. Mit jedem guten Tag kommt das nächste Tier näher, und die Tiere auf deinem Hof erzählen dir ihre Geschichte.</p>
         <button class="btn" type="submit">Hof eröffnen</button></form></div>`;
-      $("#on4f").onsubmit = e => { e.preventDefault(); S.farm = $("#farmIn").value.trim() || "Mein Hof"; finish(); };
+      $("#on4f").onsubmit = e => { e.preventDefault(); S.name = $("#nameIn").value.trim(); S.farm = $("#farmIn").value.trim() || "Mein Hof"; finish(); };
     }
   }
   function finish() {
     Music.stop();
-    S.setup = true; S.path = ob.path; S.start = today(); S.tasks = [];
+    S.setup = true; S.path = ob.path; S.start = today(); S.tasks = []; unlocked = true;
     let made = [];
     if (S.path === "bin" && ob.since && ob.since < today()) made = applySince(ob.since);
     else if (S.path === "bin") S.since = today();
@@ -1158,9 +1331,12 @@
   }
 
   /* Neuer Tag während die App offen ist */
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && S.setup && !$("#modal").innerHTML) render(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { hiddenAt = Date.now(); if (S.setup) save(); return; }
+    if (S.setup && unlocked && hiddenAt && (S.pin ? Date.now() - hiddenAt > 5 * 6e4 : Date.now() - hiddenAt > AWAY)) { unlocked = false; $("#modal").innerHTML = ""; }
+    if (S.setup && !$("#modal").innerHTML) render(); });
   if ("serviceWorker" in navigator && location.protocol === "https:") { try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {} }
 
-  window.HAYVEN = { get S() { return S; }, Music, render, closeDay, newAnimal, applySince, storyOf, chOpen, today };
+  window.HAYVEN = { get S() { return S; }, unlock() { unlocked = true; render(); }, Music, render, closeDay, newAnimal, applySince, storyOf, chOpen, today };
   render();
 })();
